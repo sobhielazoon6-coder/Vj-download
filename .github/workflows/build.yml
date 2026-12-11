@@ -41,4 +41,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${NAME}-${{ github.run_number }}"
-          gh release create "$TAG" "out/$NAME.zip" --title "$NAME" --notes "vj for Windows. Download $NAME.zip, unzip it and run $NAME.exe." --repo "${{ github.repository }}"
+          cp android/vj_remote.apk out/vj_remote.apk
+          gh release create "$TAG" "out/$NAME.zip" "out/vj_remote.apk" --title "$NAME" --notes "vj for Windows. Download $NAME.zip, unzip it and run $NAME.exe. Android app: vj_remote.apk." --repo "${{ github.repository }}"
