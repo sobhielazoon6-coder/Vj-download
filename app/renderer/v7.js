@@ -18,6 +18,7 @@ i18nAdd({
     numKeysNote: 'مفاتيح 1 إلى 0 في لوحة المفاتيح. مع Shift تشغّل مقطع الطبقة المحددة فقط.',
     updTitle: 'التحديث', updVersion: 'الإصدار {v}',
     updOff: 'التحديث التلقائي يعمل في النسخة المثبّتة بالمثبّت فقط.',
+    updPortable: 'هذه نسخة zip بلا تثبيت، فلا تحدّث نفسها. ثبّت vj-setup.exe مرة واحدة لتحصل على التحديث التلقائي.',
     updChecking: 'أبحث عن نسخة أحدث…', updLatest: 'لديك أحدث نسخة.',
     updDownloading: 'أنزّل النسخة {v} في الخلفية… {pct}%', updReady: 'النسخة {v} جاهزة. تُثبّت عند إعادة التشغيل.',
     updError: 'تعذّر البحث عن تحديث الآن (لا إنترنت؟). البرنامج يعمل كالمعتاد.',
@@ -37,6 +38,7 @@ i18nAdd({
     numKeysNote: 'Keys 1 to 0. Hold Shift to play only the selected layer\'s clip.',
     updTitle: 'Updates', updVersion: 'Version {v}',
     updOff: 'Automatic updates work in the installed copy only.',
+    updPortable: 'This is the zip copy, which doesn\'t update itself. Install vj-setup.exe once to get automatic updates.',
     updChecking: 'Checking for a newer version…', updLatest: 'You have the latest version.',
     updDownloading: 'Downloading {v} in the background… {pct}%', updReady: 'Version {v} is ready. It installs on restart.',
     updError: 'Couldn\'t check for updates right now (no internet?). The app works as usual.',
@@ -118,11 +120,11 @@ function paintUpdate() {
   const s = UPDV.st;
   $('#updVer').textContent = t('updVersion', { v: s.current || '7' });
   const msg = {
-    off: t('updOff'), idle: t('updLatest'), latest: t('updLatest'), checking: t('updChecking'),
+    off: t('updOff'), portable: t('updPortable'), idle: t('updLatest'), latest: t('updLatest'), checking: t('updChecking'),
     downloading: t('updDownloading', { v: s.version, pct: s.pct | 0 }), ready: t('updReady', { v: s.version }), error: t('updError')
   }[s.state] || '';
   $('#updMsg').textContent = msg;
-  $('#updCheck').hidden = s.state === 'off' || s.state === 'ready';
+  $('#updCheck').hidden = s.state === 'off' || s.state === 'portable' || s.state === 'ready';
   $('#updRestart').hidden = s.state !== 'ready';
 }
 async function updRestart() {

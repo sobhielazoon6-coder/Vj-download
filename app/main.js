@@ -347,7 +347,10 @@ function setupUpdater(toUi) {
   });
   if (!app.isPackaged || process.platform !== 'win32') return;
   try {
-    if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return; // النسخة المضغوطة (zip) بلا مثبّت
+    if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
+    // النسخة المضغوطة (zip) لا تحدّث نفسها؛ المثبّت يضع ملف إزالة التثبيت بجانب البرنامج
+    const dir = path.dirname(process.execPath);
+    if (!fs.readdirSync(dir).some((f) => /^Uninstall .*\.exe$/i.test(f))) { st.state = 'portable'; return; }
     UPD = require('electron-updater').autoUpdater;
   } catch (e) { UPD = null; return; }
   UPD.autoDownload = true;
