@@ -74,7 +74,7 @@ async function convertClip(clip) {
   if (clip.converting) return false;
   if (clip.type !== 'video' || !clip.file) return convGiveUp(clip);
   if (!window.vjAPI || !window.vjAPI.convert) return convGiveUp(clip);
-  const src = window.vjAPI.pathOf ? window.vjAPI.pathOf(clip.file) : '';
+  const src = (clip.file && clip.file.__path) || (window.vjAPI.pathOf ? window.vjAPI.pathOf(clip.file) : ''); // v9: مقطع من مشروع محفوظ
   if (!src) return convGiveUp(clip, t('convNoPath', { name: clip.name }));
   if (CONV.avail === null) { try { CONV.avail = await window.vjAPI.convertAvailable(); } catch (e) { CONV.avail = false; } }
   if (!CONV.avail) return convGiveUp(clip, t('convNoTool'));

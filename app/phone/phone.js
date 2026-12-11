@@ -387,13 +387,66 @@ function slider(key, label, val, onInput, color) {
   const end = () => setTimeout(() => S.dragging.delete(inp), 400);
   inp.addEventListener('pointerup', end); inp.addEventListener('pointercancel', end); inp.addEventListener('change', end);
   inp.addEventListener('input', () => { const v = parseFloat(inp.value); out.textContent = fmtVal(key, v); paintRange(inp); onInput(v, id); });
+  phEnhance(w, key);
   return w;
+}
+/* v9: كل رقم على الهاتف: اضغط عليه لتكتبه، و − و + للضبط الدقيق، و ↺ لإعادته كما كان */
+const PH_DEF = { opacity: 1, volume: 1, transDur: 0.6, bright: 1, contrast: 1, sat: 1, hue: 0, tint: 0, blur: 0, pixel: 0, strobe: 0, speed: 1, master: 1, masterVol: 1 };
+function phUnit(key) {
+  if (key === 'hue') return { f: 1, step: 1 };
+  if (key === 'speed') return { f: 1, step: 0.05 };
+  if (key === 'transDur') return { f: 1, step: 0.1 };
+  return { f: 100, step: 1 };
+}
+function phSet(inp, raw) {
+  const mn = parseFloat(inp.min), mx = parseFloat(inp.max);
+  if (!isFinite(raw)) return;
+  inp.value = Math.min(mx, Math.max(mn, raw));
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function phEnhance(w, key) {
+  if (w.dataset.ph === '1') return;
+  w.dataset.ph = '1'; w.classList.add('phx');
+  const inp = $('input', w), out = $('output', w);
+  const u = phUnit(key);
+  const box = document.createElement('div'); box.className = 'phn';
+  const mk = (txt, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; box.appendChild(b); return b; };
+  const minus = mk('−', 'm'), plus = mk('+', 'p'), rst = mk('↺', 'r');
+  w.appendChild(box);
+  const nudge = (d) => { const cur = parseFloat(inp.value) * u.f; const n = Math.round((cur + d * u.step) / u.step) * u.step; phSet(inp, n / u.f); };
+  const rep = (b, d) => {
+    let tm = 0, iv = 0;
+    const stop = () => { clearTimeout(tm); clearInterval(iv); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); vib(); nudge(d); stop(); tm = setTimeout(() => { iv = setInterval(() => nudge(d), 80); }, 400); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+  };
+  rep(minus, -1); rep(plus, 1);
+  rst.addEventListener('click', () => { vib(); phSet(inp, PH_DEF[key] !== undefined ? PH_DEF[key] : parseFloat(inp.min)); });
+  const mark = () => w.classList.toggle('chg', PH_DEF[key] !== undefined && Math.abs(parseFloat(inp.value) - PH_DEF[key]) > 1e-4);
+  inp.addEventListener('input', mark); mark(); w._phMark = mark;
+  out.addEventListener('click', () => {
+    if (w.querySelector('.phedit')) return;
+    const ed = document.createElement('input');
+    ed.className = 'phedit'; ed.type = 'text'; ed.inputMode = 'decimal'; ed.dir = 'ltr';
+    ed.value = String(Math.round(parseFloat(inp.value) * u.f * 100) / 100);
+    out.hidden = true; out.after(ed); ed.focus(); ed.select();
+    let done = false;
+    const fin = (ok) => {
+      if (done) return; done = true;
+      if (ok) { const v = parseFloat(String(ed.value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',', '.')); if (isFinite(v)) phSet(inp, v / u.f); }
+      ed.remove(); out.hidden = false;
+    };
+    ed.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); });
+    ed.addEventListener('blur', () => fin(true));
+  });
 }
 function setSlider(w, v, key) {
   const inp = $('input', w);
   if (S.dragging.has(inp)) return;
   if (Math.abs(parseFloat(inp.value) - v) > 1e-6) { inp.value = v; paintRange(inp); }
   $('output', w).textContent = fmtVal(key, v);
+  if (w._phMark) w._phMark();  // v9
 }
 function structSig(st) {
   return lang() + '|' + st.layers.map((L) => L.id + ':' + L.color + ':' + L.clips.map((c) => c.c + '.' + c.u + '.' + (c.th && S.thumbs[c.u] ? 1 : 0) + '.' + c.ty).join(',')).join(';');
@@ -815,6 +868,7 @@ function bindTop() {
     const end = () => setTimeout(() => S.dragging.delete(inp), 400);
     inp.addEventListener('pointerup', end); inp.addEventListener('pointercancel', end); inp.addEventListener('change', end);
     inp.addEventListener('input', () => { const x = parseFloat(inp.value); paintRange(inp); inp.nextElementSibling.textContent = Math.round(x * 100) + '%'; sendThrottled(c, c, { v: x }); });
+    phEnhance(inp.parentNode, inp.dataset.k);  // v9
   }
   $('#shClose').addEventListener('click', closeSheet);
   $('#sheetBg').addEventListener('click', closeSheet);

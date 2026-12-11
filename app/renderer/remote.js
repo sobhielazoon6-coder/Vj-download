@@ -107,7 +107,7 @@ function remoteBuildState() {
   const prog = scProgram(), used = scUsed();
   const mon = remoteMonitor();
   return {
-    app: 'vj_v8', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
+    app: 'vj_v9', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
     muteAll: state.muteAll, blackout: state.blackout, live: typeof outputsAnyLive === 'function' && outputsAnyLive(),
     fps: Number(($('#fps') && $('#fps').textContent) || 0), sel: selL() ? selL().id : null,
     active: state.layers.filter((L) => L.cur).length, layers,

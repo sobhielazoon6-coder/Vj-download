@@ -796,6 +796,7 @@ function aoProps() {
   h3('softEdge');
   const sl = (label, get, set, min, max, step, fmt) => {
     const wrap = document.createElement('div'); wrap.className = 'sl'; wrap.style.setProperty('--c', '#3ee0ff');
+    wrap.dataset.def = label === t('gamma') ? '2.2' : '0'; // v9: زر إعادة الضبط
     const sp = document.createElement('span'); sp.textContent = label;
     const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step;
     const b = document.createElement('b');

@@ -215,7 +215,8 @@ function clipMonLoop() {
     if (clip.type === 'image' && im.naturalWidth) { src = im; sw = im.naturalWidth; sh = im.naturalHeight; }
     else if (clip.type === 'video' && v.readyState >= 2 && v.videoWidth) { src = v; sw = v.videoWidth; sh = v.videoHeight; }
     else if (clip.thumb) { const ti = V8.thumbImg || (V8.thumbImg = new Image()); if (ti.src !== clip.thumb) ti.src = clip.thumb; if (ti.naturalWidth) { src = ti; sw = ti.naturalWidth; sh = ti.naturalHeight; } }
-    if (src) {
+    if (src && typeof v9DrawClipView === 'function') v9DrawClipView(x, w, h, clip, src, sw, sh); // v9: كما سيظهر على الشاشة (القياس والمؤثرات)
+    else if (src) {
       const s = Math.min(w / sw, h / sh), dw = sw * s, dh = sh * s;
       try { x.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh); } catch (e) { /* لا شيء */ }
     }
@@ -320,7 +321,7 @@ function showInfo(title, body, canSave) {
 function diagReport() {
   const L = [];
   const mark = (ok, txt) => L.push((ok === true ? t('dOk') : ok === false ? t('dBad') : t('dWarn')) + '  ' + txt);
-  L.push('vj_v8 · ' + (V8.ver || '') + ' · ' + new Date().toLocaleString());
+  L.push('vj_v9 · ' + (V8.ver || '') + ' · ' + new Date().toLocaleString());
   L.push(state.gpuText || '');
   L.push('');
   const glOk = !!(gl && !gl.isContextLost());

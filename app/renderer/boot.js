@@ -60,6 +60,7 @@ async function boot() {
   v6Init(saved);
   v7Init(saved);
   if (typeof v8Init === 'function') v8Init(saved);
+  if (typeof v9Init === 'function') await v9Init(saved);  // v9: يعيد المشروع كما كان
   setMaster(state.master);
   setMasterVol(state.masterVol);
   paintBlackout();

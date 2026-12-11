@@ -4,6 +4,7 @@ const remote = require('./remote/server');
 const { hotspot } = require('./remote/hotspot');
 const tunnel = require('./remote/tunnel');
 const conv = require('./media/convert');
+const project = require('./media/project'); // v9: حفظ المشروع وملفات المستخدم
 const path = require('path');
 const dgram = require('dgram');
 const { pathToFileURL } = require('url');
@@ -133,6 +134,8 @@ function start() {
     if (p === '/' || p === '') p = '/index.html';
     // v7: الفيديو المحوّل من مجلد البرنامج فقط (لا وصول لأي ملف آخر)
     if (p.startsWith('/__media/')) return conv.serve(p.slice(9), request);
+    // v9: ملف أضافه المستخدم بنفسه (برقمه فقط)
+    if (p.startsWith('/__file/')) return project.serve(p.slice(8).split('/')[0], request);
     const file = path.normalize(path.join(RENDERER_DIR, p));
     if (!file.startsWith(RENDERER_DIR + path.sep)) {
       return new Response('forbidden', { status: 403 });
@@ -206,6 +209,13 @@ function start() {
 
   /* ===== v7: تحويل الفيديو غير المدعوم ===== */
   conv.C.dir = path.join(app.getPath('userData'), 'converted');
+  // v9: المشروع يُحفظ في ملف ويُقرأ عند البدء، والملفات المضافة تُسجَّل للتشغيل بعد إعادة الفتح
+  project.P.dir = app.getPath('userData');
+  ipcMain.on('vj:project-load', (e) => { let d = null; try { d = project.load(); } catch (x) { d = null; } e.returnValue = d; });
+  ipcMain.on('vj:project-save', (_e, text) => { project.save(text); });
+  ipcMain.on('vj:project-save-sync', (e, text) => { e.returnValue = project.save(text); });
+  ipcMain.on('vj:media-allow', (e, p) => { e.returnValue = project.allow(p); });
+  ipcMain.handle('vj:converted-exists', (_e, name) => /^[\w.-]+$/.test(String(name || '')) && project.exists(path.join(conv.C.dir, String(name))));
   conv.C.send = (d) => toUi('vj:convert-progress', d);
   ipcMain.handle('vj:convert', (_e, id, src) => conv.request(id, src));
   ipcMain.handle('vj:convert-available', () => conv.hasFfmpeg());
@@ -230,7 +240,7 @@ function createMainWindow() {
     minWidth: 1100,
     minHeight: 700,
     show: false,
-    title: 'vj_v8',
+    title: 'vj_v9',
     backgroundColor: '#0a0c11',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.ico'),
@@ -256,7 +266,7 @@ function createMainWindow() {
     if (url !== 'about:blank') return { action: 'deny' };
     const t = outputTargets.get(String(frameName)) || { full: false, bounds: screen.getPrimaryDisplay().workArea };
     const opts = {
-      title: 'vj_v8 — ' + String(frameName || 'output'),
+      title: 'vj_v9 — ' + String(frameName || 'output'),
       backgroundColor: '#000000',
       autoHideMenuBar: true,
       show: true,

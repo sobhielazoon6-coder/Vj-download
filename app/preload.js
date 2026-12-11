@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('vjAPI', {
-  version: 'vj_v8',
+  version: 'vj_v9',
   getDisplays: () => ipcRenderer.invoke('vj:displays'),
   prepareOutput: (frameName, displayId) => ipcRenderer.invoke('vj:prepare-output', frameName, displayId),
   onDisplaysChanged: (cb) => {
@@ -43,5 +43,11 @@ contextBridge.exposeInMainWorld('vjAPI', {
   updateCheck: () => ipcRenderer.invoke('vj:update-check'),
   updateInstall: () => ipcRenderer.invoke('vj:update-install'),
   onUpdate: (cb) => { ipcRenderer.on('vj:update', (_e, d) => cb(d)); },
-  appVersion: () => ipcRenderer.invoke('vj:app-version')
+  appVersion: () => ipcRenderer.invoke('vj:app-version'),
+  // v9: حفظ المشروع كاملًا في ملف، وتسجيل ملف أضافه المستخدم ليُفتح بعد إعادة التشغيل
+  projectLoad: () => { try { return ipcRenderer.sendSync('vj:project-load'); } catch (e) { return null; } },
+  projectSave: (text) => ipcRenderer.send('vj:project-save', String(text || '')),
+  projectSaveSync: (text) => { try { return ipcRenderer.sendSync('vj:project-save-sync', String(text || '')); } catch (e) { return false; } },
+  mediaAllow: (p) => { try { return ipcRenderer.sendSync('vj:media-allow', String(p || '')); } catch (e) { return ''; } },
+  convertedExists: (name) => ipcRenderer.invoke('vj:converted-exists', String(name || ''))
 });

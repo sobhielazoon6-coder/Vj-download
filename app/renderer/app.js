@@ -85,12 +85,21 @@ function saveNow() {
       engine: state.engine, fpsCap: state.fpsCap, ui: state.ui,
       colClears: state.colClears, numKeys: state.numKeys, cols: COLS,
       v8: (typeof v8Serialize === 'function') ? v8Serialize() : {},
-      remote: (typeof remoteSerialize === 'function') ? remoteSerialize() : {}
+      remote: (typeof remoteSerialize === 'function') ? remoteSerialize() : {},
+      // v9: المقاطع نفسها وما كان يعمل، حتى يعود المشروع كما كان بعد التحديث أو الإغلاق
+      clips: (typeof v9SerializeClips === 'function') ? v9SerializeClips() : undefined,
+      play: (typeof v9SerializePlay === 'function') ? v9SerializePlay() : undefined,
+      savedAt: Date.now()
     };
-    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    if (typeof v9Ready === 'function' && !v9Ready()) { delete data.clips; delete data.play; }  // لا نكتب فوق المشروع قبل أن يُستعاد
+    const text = JSON.stringify(data);
+    if (typeof v9WriteProject === 'function') v9WriteProject(text);
+    localStorage.setItem(STORE_KEY, text);
   } catch (e) { console.warn('save failed', e); }
 }
 function loadSaved() {
+  // v9: ملف المشروع أولًا (يبقى بعد التحديث)، ثم الإعدادات القديمة كما هي
+  try { const p = window.vjAPI && window.vjAPI.projectLoad ? window.vjAPI.projectLoad() : null; if (p && typeof p === 'object') return p; } catch (e) { /* نكمل */ }
   // إن لم توجد إعدادات v3 نأخذ إعدادات v2 كما هي (دون تعديلها)
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('vj_v6_state') || localStorage.getItem('vj_v5_state') || localStorage.getItem('vj_v4_state') || localStorage.getItem('vj_v3_state') || localStorage.getItem('vj_v2_state') || 'null'); } catch (e) { return null; }
 }
@@ -601,7 +610,7 @@ function renderFrame(now) {
     if (L.transOn && now - L.transStart >= L.transDur) endTransition(L);
     enforceTrim(L, L.cur);
     // قائمة التشغيل للصور
-    if (L.cur && L.cur.type === 'image' && L.params.playMode !== 'loop' && !L.pending && now - L.curSince >= L.params.imgDur * 1000) {
+    if (L.cur && L.cur.type === 'image' && L.params.playMode !== 'loop' && !L.pending && now - L.curSince >= imgHold(L.cur) * 1000) {
       advanceLayer(L);
     }
   }
@@ -828,7 +837,7 @@ function clipOut(clip) {
 }
 function clipLen(clip) {
   if (!clip) return 0;
-  if (clip.type === 'image') return clip.L && clip.L.params.playMode !== 'loop' ? clip.L.params.imgDur : 0;
+  if (clip.type === 'image') return clip.L && clip.L.params.playMode !== 'loop' ? imgHold(clip) : 0;
   return Math.max(0, clipOut(clip) - clipIn(clip));
 }
 function clipPos(clip) {
@@ -919,9 +928,13 @@ function stopLayer(L) {
   refreshRow(L);
 }
 function playableClips(L) { return L.clips.filter((c) => c && !c.error); }
+// v9: مدة الصورة الخاصة بها (إن حُددت) وإلا مدة الطبقة
+function imgHold(clip) { return clip && clip.hold > 0 ? clip.hold : (clip && clip.L ? clip.L.params.imgDur : 5); }
+// v9: المقاطع التي تدخل القائمة (المستثنى يعمل باليد فقط)
+function listClips(L) { return playableClips(L).filter((c) => !c.skip); }
 function advanceLayer(L) {
-  const list = playableClips(L);
-  if (!list.length) return;
+  const list = listClips(L);
+  if (!list.length) { if (L.cur && L.cur.type !== 'image') { seekClip(L.cur, clipIn(L.cur)); playSafe(L.cur); L.cur._ending = false; } return; }
   let next;
   if (L.params.playMode === 'random' && list.length > 1) {
     const others = list.filter((c) => c !== L.cur);
@@ -933,7 +946,7 @@ function advanceLayer(L) {
   trigger(L, next);
 }
 function playAllFromStart(L) {
-  const list = playableClips(L);
+  const list = listClips(L);
   if (!list.length) { toast(t('noClipsInLayer'), true); return; }
   if (L.params.playMode === 'loop') { L.params.playMode = 'next'; for (const c of list) applyLoopFlag(L, c); paintInspectorExtras(); saveSoon(); }
   trigger(L, list[0]);
@@ -987,7 +1000,13 @@ function addFiles(fileList, layerIdx, startCol) {
     for (let c = 0; c < COLS; c++) push(layerIdx, c);
   }
   // v8: عند الإسقاط على طبقة تبقى المقاطع فيها (تُضاف أعمدة) ولا تنتقل إلى طبقات أخرى
-  else for (let li = 0; li < state.layers.length; li++) for (let c = 0; c < COLS; c++) push(li, c);
+  // v9: زر «إضافة» أو الإسقاط خارج الخلايا: تُضاف بعد آخر مقطع في الطبقة المحددة (ولا تملأ فراغات طبقات أخرى)
+  else {
+    const li = state.layers[state.selected] ? state.selected : 0;
+    let last = -1; state.layers[li].clips.forEach((c, i) => { if (c) last = i; });
+    layerIdx = li;
+    for (let c = last + 1; c < COLS; c++) push(li, c);
+  }
   // v8: لا حدّ لعدد المقاطع: نضيف أعمدة جديدة عند الحاجة
   if (slots.length < files.length && COLS < MAX_COLS) {
     const li = layerIdx != null && state.layers[layerIdx] ? layerIdx : 0;
@@ -1021,7 +1040,7 @@ function libById(id) { return LIB.list.find((x) => x.id === id) || null; }
 function createClip(file, L, col) {
   const type = mediaType(file);
   const lib = libEntry(file);
-  const url = (typeof convUrlFor === 'function' && convUrlFor(file)) || URL.createObjectURL(file);
+  const url = file.__url || (typeof convUrlFor === 'function' && convUrlFor(file)) || URL.createObjectURL(file); // v9: __url = ملف المشروع المحفوظ
   const clip = { uid: state.clipUid++, type, name: file.name || 'clip', url, video: null, audio: null, img: null, thumb: null, error: false, L, col, tf: Object.assign({}, TF_DEFAULT), inT: 0, outT: 0, dur: 0, file, lib: lib.id };
   const onMeta = (m) => {
     clip.dur = isFinite(m.duration) ? m.duration : 0;
@@ -1615,6 +1634,7 @@ function relabelAll() {
   v6Relabel();
   if (typeof v7Relabel === 'function') v7Relabel();
   if (typeof v8Relabel === 'function') v8Relabel();
+  if (typeof v9Relabel === 'function') v9Relabel();
   sizePreview();
 }
 

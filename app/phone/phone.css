@@ -276,3 +276,15 @@ body.locked-out #app .tab button:not(#tabs button):not(.chip button){opacity:.45
 .dev.revoked{opacity:.55}
 .dev .pill{padding:7px 10px;font-size:12.5px}
 #bOut{margin-top:16px}
+
+/* v9: الرقم كبير ويُكتب باليد، مع − و + و ↺ ، والمنزلق بعرض كامل تحته */
+.sl.phx{grid-template-columns:1fr auto auto;grid-template-areas:"l o c" "r r r";row-gap:2px;column-gap:8px;padding:4px 0}
+.sl.phx label{grid-area:l}
+.sl.phx input[type=range]{grid-area:r}
+.sl.phx output,.sl.phx .phedit{grid-area:o;font-size:16px;font-weight:700;min-width:62px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);text-align:center}
+.sl.phx .phedit{color:var(--txt);border-color:var(--acc);outline:none;width:70px;background:#0b0d1e}
+.sl.phx .phn{grid-area:c;display:flex;gap:6px;direction:ltr}
+.sl.phx .phn button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:20px;line-height:1;display:grid;place-items:center;transition:transform .1s,background .15s}
+.sl.phx .phn button:active{transform:scale(.9);background:var(--acc);color:#000}
+.sl.phx .phn .r{font-size:17px;color:var(--muted)}
+.sl.phx.chg .phn .r{color:var(--acc);border-color:var(--acc)}
