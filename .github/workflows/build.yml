@@ -1,0 +1,44 @@
+name: Build vj for Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ELECTRON: "45.7.0"
+  ELECTRON_SHA256: "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
+  NAME: vj_v5
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Download Electron for Windows
+        run: |
+          curl -fsSL -o electron-win.zip "https://github.com/electron/electron/releases/download/v${ELECTRON}/electron-v${ELECTRON}-win32-x64.zip"
+          echo "${ELECTRON_SHA256}  electron-win.zip" | sha256sum -c -
+      - name: Package
+        run: |
+          mkdir -p out/$NAME
+          cd out/$NAME
+          unzip -q ../../electron-win.zip
+          rm -f resources/default_app.asar
+          cp -r ../../app resources/app
+          mv electron.exe $NAME.exe
+          cd locales && ls | grep -v -e '^ar.pak$' -e '^en-US.pak$' | xargs rm -f && cd ..
+          cd ../../tools && npm install --silent && node seticon2.mjs ../out/$NAME/$NAME.exe icon.ico $NAME
+          cd ../out && zip -qr -9 $NAME.zip $NAME && ls -la $NAME.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${NAME}-${{ github.run_number }}"
+          gh release create "$TAG" "out/$NAME.zip" --title "$NAME" --notes "vj for Windows. Download $NAME.zip, unzip it and run $NAME.exe." --repo "${{ github.repository }}"

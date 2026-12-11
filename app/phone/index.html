@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="vj_v5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<title>vj_v5</title>
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<div id="aurora"></div>
+
+<!-- شاشة الاتصال -->
+<section id="login" hidden>
+  <div class="lg-card">
+    <div class="logo">VJ</div>
+    <h1>vj_v5</h1>
+    <p data-t="pinAsk"></p>
+    <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="keypad" id="keypad">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button class="k-lang" id="kLang">EN</button><button>0</button><button class="k-del" data-del="1">⌫</button>
+    </div>
+    <p class="lg-err" id="lgErr"></p>
+  </div>
+</section>
+
+<!-- لوحة التحكم -->
+<section id="app" hidden>
+  <header id="top">
+    <div class="conn"><span class="dot" id="connDot"></span><b>vj_v5</b><small id="connTxt"></small></div>
+    <div class="top-btns">
+      <span class="role-tag" id="roleTag"></span><button class="tb" id="bLang">EN</button>
+      <button class="tb" id="bPv" data-t="preview"></button>
+    </div>
+  </header>
+  <div id="lockBar" hidden><span id="lockTxt"></span><button class="pill" id="lockBarBtn"></button></div>
+
+  <!-- الرئيسية -->
+  <div class="tab" data-tab="home">
+    <div class="card status">
+      <div class="st-row"><b id="hPc"></b><span class="live-badge" id="hLive"></span></div>
+      <div class="st-grid">
+        <div class="st-cell pgm"><small data-t="program"></small><b id="hProg"></b></div>
+        <div class="st-cell pvw"><small data-t="nextScene"></small><b id="hNext"></b></div>
+        <div class="st-cell"><small data-t="activeLayers"></small><b id="hAct"></b></div>
+      </div>
+      <button class="alert-strip" id="hAlerts" hidden></button>
+    </div>
+    <div id="pvWrap" hidden><img id="pvImg" alt=""><span class="pv-tag" data-t="livePreview"></span></div>
+    <div class="act4">
+      <button class="act take" id="bTake"><b>TAKE</b><small data-t="takeSub"></small></button>
+      <button class="act go" id="bGo"><b>GO</b><small data-t="goSub"></small></button>
+      <button class="act black" id="bBlack"><b data-t="blackout"></b><small data-t="blackSub"></small></button>
+      <button class="act stop" id="bStopAll"><b>STOP</b><small data-t="stopAll"></small></button>
+    </div>
+    <div class="big-btns one">
+      <button class="big live" id="bLive"><span class="ld"></span><span id="bLiveTxt"></span></button>
+    </div>
+    <div class="card master">
+      <div class="sl"><label data-t="master"></label><input type="range" id="mMaster" min="0" max="1" step="0.01"><output id="mMasterV"></output></div>
+      <div class="sl"><label data-t="masterVol"></label><input type="range" id="mVol" min="0" max="1" step="0.01"><output id="mVolV"></output></div>
+      <div class="row2">
+        <button class="pill" id="bMuteAll" data-t="muteAll"></button>
+        <button class="pill" id="bLock"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- المشاهد والطبقات -->
+  <div class="tab" data-tab="scenes" hidden>
+    <div class="sec-h" data-t="scenes"></div>
+    <div id="scenes"></div>
+    <div class="sec-h" data-t="columns"></div>
+    <div class="cols" id="cols"></div>
+    <div class="sec-h" data-t="layers"></div>
+    <div id="layers"></div>
+    <p class="foot" data-t="tip"></p>
+  </div>
+
+  <!-- مكتبة الوسائط -->
+  <div class="tab" data-tab="media" hidden>
+    <div class="sec-h" data-t="toLayer"></div>
+    <div class="lseg" id="mLayer"></div>
+    <input type="search" id="mSearch" autocomplete="off">
+    <div id="mList"></div>
+    <p class="foot" data-t="mediaNote"></p>
+  </div>
+
+  <!-- الشاشات -->
+  <div class="tab" data-tab="screens" hidden>
+    <div id="outs"></div>
+    <p class="foot" data-t="outsNote"></p>
+  </div>
+
+  <!-- المراقبة -->
+  <div class="tab" data-tab="monitor" hidden>
+    <div id="alertList"></div>
+    <div class="mon" id="monGrid"></div>
+    <p class="foot" data-t="monNote"></p>
+  </div>
+
+  <!-- الأجهزة -->
+  <div class="tab" data-tab="devices" hidden>
+    <div class="card me"><small data-t="thisPhone"></small><b id="meName"></b><span id="meRole"></span></div>
+    <div id="devBox">
+      <div class="sec-h" data-t="devices"></div>
+      <div id="devList"></div>
+      <button class="pill wide danger-o" id="bDiscAll" data-t="disconnectAll"></button>
+    </div>
+    <button class="pill wide" id="bOut" data-t="logout"></button>
+  </div>
+
+  <nav id="tabs">
+    <button data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-t="tHome"></span></button>
+    <button data-go="scenes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg><span data-t="tScenes"></span></button>
+    <button data-go="media"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M10 9l5 3-5 3z"/></svg><span data-t="tMedia"></span></button>
+    <button data-go="screens"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg><span data-t="tScreens"></span></button>
+    <button data-go="monitor"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span data-t="tMonitor"></span><i class="nb" id="nbAlerts"></i></button>
+    <button data-go="devices"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span data-t="tDevices"></span></button>
+  </nav>
+</section>
+
+<!-- لوحة المؤثرات -->
+<div id="sheetBg" hidden></div>
+<div id="sheet" hidden>
+  <div class="grab"></div>
+  <h2 id="shTitle"></h2>
+  <div id="shBody"></div>
+  <button class="pill wide" id="shClose" data-t="close"></button>
+</div>
+
+<div id="kicked" hidden><span></span><b data-t="reconnect"></b></div>
+<div id="cfm" hidden><div class="cfm-box"><p id="cfmTxt"></p><div class="cfm-btns"><button class="pill" id="cfmNo"></button><button class="pill danger" id="cfmOk"></button></div></div></div>
+<div id="toast"></div>
+<script src="phone.js"></script>
+</body>
+</html>

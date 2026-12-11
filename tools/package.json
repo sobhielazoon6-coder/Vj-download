@@ -1,0 +1,1 @@
+{ "name": "vj-tools", "private": true, "dependencies": { "pe-library": "^2.0.3", "resedit": "^2.0.3" } }

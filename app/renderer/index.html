@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>vj_v5</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="studio">
+<div id="aurora"></div>
+
+<header id="topbar" class="appear">
+  <div class="brand">
+    <div class="logo"><span>VJ</span></div>
+    <div class="brand-txt"><b>vj_v5</b><small data-i18n="tagline"></small></div>
+  </div>
+  <div class="tb-actions">
+    <button id="btnAdd" class="btn primary"><i class="ic-plus"></i><span data-i18n="addMedia"></span></button>
+    <button id="btnAddLayer" class="btn"><span data-i18n="addLayer"></span></button>
+    <div class="field">
+      <label for="compSel" data-i18n="composition"></label>
+      <select id="compSel">
+        <option value="auto" data-i18n="compAuto"></option>
+        <option value="1280x720">&lrm;1280×720</option>
+        <option value="1920x1080">&lrm;1920×1080</option>
+        <option value="2560x1440">&lrm;2560×1440</option>
+        <option value="3840x2160">&lrm;3840×2160 (4K)</option>
+        <option value="custom" data-i18n="custom"></option>
+      </select>
+      <input id="compW" class="num" type="number" min="64" max="16384" step="1" hidden>
+      <input id="compH" class="num" type="number" min="64" max="16384" step="1" hidden>
+    </div>
+    <div class="field">
+      <label for="qualitySel" data-i18n="performance"></label>
+      <select id="qualitySel">
+        <option value="high" data-i18n="qHigh"></option>
+        <option value="auto" data-i18n="qAuto"></option>
+        <option value="balanced" data-i18n="qBalanced"></option>
+        <option value="light" data-i18n="qLight"></option>
+      </select>
+    </div>
+    <button id="btnOutputs" class="btn"><span data-i18n="advancedOutput"></span></button>
+    <button id="btnLive" class="btn out"><span class="live-dot"></span><span class="lbl"></span></button>
+    <button id="btnPhone" class="btn phone-btn"><span class="ph-ic">📱</span><span data-i18n="phone"></span><span class="ph-count"></span></button>
+    <button id="btnLearn" class="btn"><span data-i18n="learn"></span></button>
+    <button id="btnLang" class="btn ghost lang">EN</button>
+  </div>
+  <div class="tb-stats">
+    <div class="chip"><small>FPS</small><b id="fps">0</b></div>
+    <div class="chip"><small data-i18n="resolution"></small><b id="compRes">1920×1080</b></div>
+  </div>
+</header>
+
+<div id="learnBar" hidden><span data-i18n="learnHint"></span><button id="btnLearnDone" class="btn sm" data-i18n="done"></button></div>
+
+<main id="main">
+  <section id="deck" class="panel appear">
+    <div class="panel-title">
+      <h2 data-i18n="clipGrid"></h2>
+      <span class="hint" data-i18n="gridHint"></span>
+    </div>
+    <div id="grid"></div>
+  </section>
+
+  <aside id="side">
+    <section class="panel appear" id="previewPanel">
+      <div class="panel-title"><h2 data-i18n="preview"></h2><span class="badge" id="outBadge"></span></div>
+      <div id="previewWrap"><canvas id="preview"></canvas><div id="previewEmpty" data-i18n="previewEmpty"></div></div>
+      <div class="master">
+        <div class="sl master-sl" style="--c:#ffffff" data-map="master">
+          <span data-i18n="master"></span>
+          <input type="range" id="masterSl" min="0" max="1" step="0.001" value="1">
+          <b id="masterVal">100%</b>
+        </div>
+        <button id="btnBlack" class="btn ghost" data-map="blackout"></button>
+      </div>
+      <div class="master">
+        <div class="sl master-sl" style="--c:#3ddc84" data-map="mastervol">
+          <span data-i18n="masterVol"></span>
+          <input type="range" id="masterVolSl" min="0" max="1" step="0.001" value="1">
+          <b id="masterVolVal">100%</b>
+        </div>
+        <button id="btnMuteAll" class="btn ghost" data-map="muteall"></button>
+      </div>
+    </section>
+
+    <section class="panel appear" id="inspector">
+      <div class="tabs">
+        <button class="tab on" data-tab="layer" id="tabLayer"></button>
+        <button class="tab" data-tab="clip" id="tabClip"></button>
+        <button class="tab" data-tab="ctrl" data-i18n="tabControl"></button>
+      </div>
+
+      <div class="tabpane" data-pane="layer">
+        <div class="insp-head"><h2 id="inspTitle"></h2><button id="btnReset" class="btn ghost sm" data-i18n="reset"></button></div>
+        <div class="insp-body">
+          <div class="grp">
+            <h3 data-i18n="playback"></h3>
+            <div class="seg seg3" id="playSeg">
+              <button data-v="loop" data-i18n="pmLoop"></button>
+              <button data-v="next" data-i18n="pmNext"></button>
+              <button data-v="random" data-i18n="pmRandom"></button>
+            </div>
+            <div class="sl" data-k="imgDur"><span data-i18n="imgDur"></span><input type="range" min="1" max="30" step="0.5"><b></b></div>
+            <div class="row2">
+              <button class="btn sm" id="btnPlayAll" data-i18n="playAll"></button>
+              <button class="btn sm" id="btnNext" data-i18n="nextClip"></button>
+            </div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="audio"></h3>
+            <div class="sl" data-k="volume"><span data-i18n="volume"></span><input type="range" min="0" max="1" step="0.001"><b></b></div>
+            <div class="row2">
+              <button class="tg" data-k="mute" data-i18n="muteLayer"></button>
+              <button class="tg" data-k="audioFade" data-i18n="audioFade"></button>
+            </div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="transition"></h3>
+            <div class="seg" id="transSeg">
+              <button data-v="0" data-i18n="trCut"></button>
+              <button data-v="1" data-i18n="trFade"></button>
+              <button data-v="2" data-i18n="trWipe"></button>
+              <button data-v="3" data-i18n="trBlack"></button>
+              <button data-v="4" data-i18n="trZoom"></button>
+            </div>
+            <div class="sl" data-k="transDur"><span data-i18n="transDur"></span><input type="range" min="0" max="4" step="0.05"><b></b></div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="blendMode"></h3>
+            <div class="seg seg4" id="blendSeg">
+              <button data-v="0" data-i18n="bmNormal"></button>
+              <button data-v="1" data-i18n="bmAdd"></button>
+              <button data-v="2" data-i18n="bmScreen"></button>
+              <button data-v="3" data-i18n="bmMultiply"></button>
+            </div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="colors"></h3>
+            <div class="sl" data-k="bright"><span data-i18n="bright"></span><input type="range" min="0" max="2" step="0.005"><b></b></div>
+            <div class="sl" data-k="contrast"><span data-i18n="contrast"></span><input type="range" min="0" max="2" step="0.005"><b></b></div>
+            <div class="sl" data-k="sat"><span data-i18n="sat"></span><input type="range" min="0" max="2" step="0.005"><b></b></div>
+            <div class="sl" data-k="hue"><span data-i18n="hue"></span><input type="range" min="-180" max="180" step="1"><b></b></div>
+            <div class="tint-row">
+              <label class="swatch"><input type="color" id="tintColor" value="#ff3d7f"><span></span></label>
+              <div class="sl" data-k="tint"><span data-i18n="tint"></span><input type="range" min="0" max="1" step="0.005"><b></b></div>
+            </div>
+            <div class="presets" id="presets"></div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="effects"></h3>
+            <div class="sl" data-k="blur"><span data-i18n="blur"></span><input type="range" min="0" max="1" step="0.005"><b></b></div>
+            <div class="sl" data-k="pixel"><span data-i18n="pixel"></span><input type="range" min="0" max="1" step="0.005"><b></b></div>
+            <div class="sl" data-k="strobe"><span data-i18n="strobe"></span><input type="range" min="0" max="1" step="0.005"><b></b></div>
+            <div class="sl" data-k="speed"><span data-i18n="speed"></span><input type="range" min="0.1" max="3" step="0.05"><b></b></div>
+            <div class="toggles">
+              <button class="tg" data-k="mirror" data-i18n="mirror"></button>
+              <button class="tg" data-k="invert" data-i18n="invert"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabpane" data-pane="clip" hidden>
+        <div class="insp-head"><h2 id="clipTitle"></h2></div>
+        <div class="insp-body" id="clipBody">
+          <div class="grp" id="cpGrp">
+            <h3 data-i18n="clipPreview"></h3>
+            <div id="cpWrap">
+              <video id="cpVideo" playsinline preload="auto" muted></video>
+              <img id="cpImg" alt="" hidden>
+              <div class="cp-time"><b id="cpCur">0:00</b><span id="cpDur"></span></div>
+            </div>
+            <div id="cpBar"><div class="cp-track"></div><div class="cp-range"></div><div class="cp-head"></div><span class="cp-h cp-in"></span><span class="cp-h cp-out"></span></div>
+            <div class="cp-ctrl">
+              <button class="btn sm" id="cpPlay"><i class="tri"></i></button>
+              <button class="btn sm" id="cpSetIn" data-i18n="setIn"></button>
+              <button class="btn sm" id="cpSetOut" data-i18n="setOut"></button>
+              <button class="btn sm" id="cpAudio" data-i18n="cpListen"></button>
+            </div>
+            <div class="cp-nums">
+              <label class="field"><span data-i18n="trimIn"></span><input id="cpIn" class="num" type="number" min="0" step="0.1"></label>
+              <label class="field"><span data-i18n="trimOut"></span><input id="cpOut" class="num" type="number" min="0" step="0.1"></label>
+            </div>
+            <div class="row2">
+              <button class="btn sm" id="cpClear" data-i18n="clearTrim"></button>
+              <button class="btn sm primary" id="cpTake" data-i18n="takeLive"></button>
+            </div>
+            <p class="note" id="cpInfo"></p>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="sizeFit"></h3>
+            <div class="seg seg4" id="fitSeg">
+              <button data-v="fit" data-i18n="fitFit"></button>
+              <button data-v="fill" data-i18n="fitFill"></button>
+              <button data-v="stretch" data-i18n="fitStretch"></button>
+              <button data-v="native" data-i18n="fitNative"></button>
+            </div>
+            <div class="sl" data-t="scale"><span data-i18n="scale"></span><input type="range" min="0.05" max="4" step="0.005"><b></b></div>
+            <div class="sl" data-t="x"><span data-i18n="posX"></span><input type="range" min="-1.5" max="1.5" step="0.001"><b></b></div>
+            <div class="sl" data-t="y"><span data-i18n="posY"></span><input type="range" min="-1.5" max="1.5" step="0.001"><b></b></div>
+            <div class="sl" data-t="rot"><span data-i18n="rotation"></span><input type="range" min="-180" max="180" step="0.5"><b></b></div>
+            <div class="row2">
+              <button class="btn sm" id="btnTfReset" data-i18n="resetSize"></button>
+              <button class="btn sm" id="btnSelRow" data-i18n="selectRow"></button>
+            </div>
+          </div>
+          <p class="note" data-i18n="multiSelHint"></p>
+        </div>
+        <div class="empty-note" id="clipEmpty" data-i18n="noClipSel"></div>
+      </div>
+
+      <div class="tabpane" data-pane="ctrl" hidden>
+        <div class="insp-body">
+          <div class="grp">
+            <h3 data-i18n="theme"></h3>
+            <div class="seg seg4 theme-seg" id="themeSeg">
+              <button data-v="studio"><i class="sw" style="background:linear-gradient(135deg,#f5a524 50%,#2a2e36 50%)"></i><span data-i18n="thStudio"></span></button>
+              <button data-v="neon"><i class="sw" style="background:linear-gradient(135deg,#00e5ff,#a259ff,#ff2e9a)"></i><span data-i18n="thNeon"></span></button>
+              <button data-v="sunset"><i class="sw" style="background:linear-gradient(135deg,#ff8a00,#ff2e63,#ffd400)"></i><span data-i18n="thSunset"></span></button>
+              <button data-v="classic"><i class="sw" style="background:linear-gradient(135deg,#3ee0ff,#b06bff)"></i><span data-i18n="thClassic"></span></button>
+            </div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="audioOut"></h3>
+            <select id="audioOutSel" class="sel wide"></select>
+            <p class="note" data-i18n="audioOutHint"></p>
+          </div>
+          <div class="grp">
+            <h3>MIDI</h3>
+            <div class="status-line"><span class="dot" id="midiDot"></span><span id="midiStatus"></span></div>
+          </div>
+          <div class="grp">
+            <h3>DMX · Art-Net</h3>
+            <div class="row2">
+              <label class="check"><input type="checkbox" id="artOn"><span data-i18n="artReceive"></span></label>
+              <label class="field"><span data-i18n="universeOffset"></span><input id="artUni" class="num" type="number" min="0" max="32767" value="0"></label>
+            </div>
+            <div class="status-line"><span class="dot" id="artDot"></span><span id="artStatus"></span></div>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="mappings"></h3>
+            <p class="note" data-i18n="learnHowTo"></p>
+            <div id="mapList"></div>
+            <button class="btn sm ghost" id="btnClearMaps" data-i18n="clearMaps"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel appear" id="gpuPanel">
+      <div class="gpu"><span class="gpu-dot"></span><span id="gpuInfo"></span></div>
+    </section>
+  </aside>
+</main>
+
+<!-- الإخراج المتقدم -->
+<div id="aoModal" hidden>
+  <div class="ao-box">
+    <div class="ao-head">
+      <h2 data-i18n="advancedOutput"></h2>
+      <div class="ao-head-actions">
+        <button class="btn sm" id="aoSpread" data-i18n="spreadH"></button>
+        <button class="btn sm" id="aoSame" data-i18n="sameAll"></button>
+        <button class="btn sm primary" id="aoClose" data-i18n="close"></button>
+      </div>
+    </div>
+    <div class="ao-main">
+      <div class="ao-list">
+        <div class="ao-list-head"><h3 data-i18n="screens"></h3><button class="btn sm" id="aoAddOut" data-i18n="addScreen"></button></div>
+        <div id="aoOutputs"></div>
+        <div class="ao-list-head"><h3 data-i18n="slices"></h3><span class="ao-btns"><button class="btn sm" id="aoAddSlice" data-i18n="addSlice"></button><button class="btn sm" id="aoAddMask" data-i18n="addMask"></button></span></div>
+        <div id="aoSlices"></div>
+      </div>
+      <div class="ao-stage">
+        <div class="seg seg2" id="aoModeSeg">
+          <button data-v="input" class="on" data-i18n="inputSel"></button>
+          <button data-v="output" data-i18n="outputTf"></button>
+        </div>
+        <div id="aoCanvasWrap"><canvas id="aoCanvas"></canvas></div>
+        <p class="note" id="aoHint"></p>
+      </div>
+      <div class="ao-props" id="aoProps"></div>
+    </div>
+  </div>
+</div>
+
+<!-- التحكم من الهاتف -->
+<div id="phModal" hidden>
+  <div class="ph-box">
+    <div class="ao-head">
+      <h2 data-i18n="phoneTitle"></h2>
+      <div class="ao-head-actions">
+        <button class="btn sm" id="phPower"></button>
+        <button class="btn sm primary" id="phClose" data-i18n="close"></button>
+      </div>
+    </div>
+    <p class="note" id="phOffNote" data-i18n="phOffNote"></p>
+    <div id="phBody" hidden>
+      <h3 class="ph-h" data-i18n="phHowTitle"></h3>
+      <div class="seg ph-seg" id="phModeSeg">
+        <button data-v="hotspot" data-i18n="phModeHotspot"></button>
+        <button data-v="lan" data-i18n="phModeLan"></button>
+        <button data-v="net" data-i18n="phModeNet"></button>
+      </div>
+      <div class="ph-cols">
+        <div class="ph-left">
+          <div id="phHs">
+            <p class="note" data-i18n="phHotspotNote"></p>
+            <label class="ph-f"><span data-i18n="phSsid"></span><input id="phSsid" type="text" maxlength="32" dir="ltr"></label>
+            <label class="ph-f"><span data-i18n="phPass"></span><input id="phPass" type="password" maxlength="63" dir="ltr" autocomplete="off"><button class="btn sm" id="phShowPass"></button><button class="btn sm" id="phNewPassBtn" data-i18n="phNewPass"></button></label>
+            <div class="ph-row"><button class="btn primary" id="phHsBtn"></button><button class="btn sm ghost" id="phHsSet" data-i18n="phHsSettings"></button></div>
+            <p class="ph-msg" id="phHsMsg"></p>
+          </div>
+          <p class="note" id="phLanNote" data-i18n="phLanNote"></p>
+          <div id="phNet">
+            <p class="note" data-i18n="phNetNote"></p>
+            <div class="ph-row"><button class="btn primary" id="phNetBtn"></button></div>
+            <p class="ph-msg" id="phNetMsg"></p>
+          </div>
+          <div class="ph-pair">
+            <div class="ph-pair-head"><b data-i18n="phPairTitle"></b><button class="btn sm" id="phNewCode" data-i18n="phNewCode"></button></div>
+            <label class="ph-f"><span data-i18n="phPairRole"></span><select id="phRole"><option value="owner"></option><option value="operator"></option><option value="lighting"></option><option value="viewer"></option></select></label>
+            <div class="ph-pair-code"><small data-i18n="phPairCode"></small><b id="phPairVal" dir="ltr"></b></div>
+            <div class="ph-pair-bar" id="phPairBar"><i></i></div>
+            <small class="ph-pair-left" id="phPairLeft"></small>
+            <p class="note small" data-i18n="phPairNote"></p>
+          </div>
+          <div class="ph-devs">
+            <div class="ph-pair-head"><b data-i18n="phDevices"></b><span class="ph-clients"><span class="ph-dot"></span><span id="phClients"></span></span></div>
+            <div id="phDevList"></div>
+            <div class="ph-lock" id="phLockRow" hidden><span id="phLockTxt"></span><button class="btn sm" id="phUnlock" data-i18n="phUnlock"></button></div>
+            <button class="btn sm danger" id="phDiscAll" data-i18n="phDisconnectAll"></button>
+          </div>
+          <label class="ph-auto"><input type="checkbox" id="phAuto"><span data-i18n="phAuto"></span></label>
+          <p class="note small" data-i18n="phFirewall"></p>
+          <p class="note small" data-i18n="phTip"></p>
+        </div>
+        <div class="ph-qrs">
+          <div class="ph-qr" id="phWifiBox"><small data-i18n="phStep1"></small><img id="phWifiQr" alt=""></div>
+          <div class="ph-qr" id="phCtlBox"><small id="phStep2"></small><img id="phCtlQr" alt=""><small data-i18n="phAddr"></small><select id="phIpSel"></select><b dir="ltr" id="phLink"></b><small class="ph-srv"><span data-i18n="phServer"></span>: <b id="phServerName" dir="ltr"></b></small><small class="ph-srv" id="phMdnsRow" hidden><span data-i18n="phMdns"></span>: <b id="phMdns" dir="ltr"></b></small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="video/*,image/*,audio/*,.mp4,.mov,.m4v,.webm,.mkv,.png,.jpg,.jpeg,.gif,.webp,.bmp,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus" multiple hidden>
+<div id="toasts"></div>
+<div id="fatal" hidden></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="preview.js"></script>
+<script src="outputs.js"></script>
+<script src="control.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="remote.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

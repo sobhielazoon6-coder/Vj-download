@@ -1,0 +1,8 @@
+{
+  "name": "vj_v5",
+  "productName": "vj_v5",
+  "version": "5.0.0",
+  "description": "vj_v5 - برنامج عروض فيديو حية",
+  "main": "main.js",
+  "author": "Az"
+}
