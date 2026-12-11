@@ -3,7 +3,8 @@
    طبقات غير محدودة + فيديو وصور + قياس المقطع + قائمة تشغيل + انتقالات + ألوان ومؤثرات، على البطاقة الرسومية
    الجديد في v3: مدة كل مقطع والوقت المتبقي، قص البداية والنهاية، معاينة المقطع قبل العرض، ومظاهر ألوان */
 
-const COLS = 10;
+let COLS = 10;               // v8: عدد الأعمدة قابل للزيادة بلا حد عملي
+const MAX_COLS = 200;
 const MAX_LAYERS = 24;
 const LAYER_PALETTE = ['#3ee0ff', '#b06bff', '#ff5fa2', '#3ddc84', '#ffb020', '#ff6b3d', '#5b8cff', '#e5ff3d'];
 const LAYER_PALETTES = {
@@ -82,7 +83,8 @@ function saveNow() {
       control: (typeof controlSerialize === 'function') ? controlSerialize() : {},
       theme: state.theme, themeV4: true,
       engine: state.engine, fpsCap: state.fpsCap, ui: state.ui,
-      colClears: state.colClears, numKeys: state.numKeys,
+      colClears: state.colClears, numKeys: state.numKeys, cols: COLS,
+      v8: (typeof v8Serialize === 'function') ? v8Serialize() : {},
       remote: (typeof remoteSerialize === 'function') ? remoteSerialize() : {}
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
@@ -761,6 +763,8 @@ function schedule() {
     PACE.n = state.fpsCap > 0 ? Math.max(1, Math.round((1000 / PACE.vs) / state.fpsCap)) : 1;
     // نرسم حين يحين الموعد (N تحديثات). إن كان الجهاز أبطأ من الحد نرسم فورًا، فلا يخسر إطارات أبدًا
     if (now - lastRenderAt < PACE.n * PACE.vs - PACE.vs * 0.5) { schedule(); return; }
+    // v8: حدّ زمني صارم أيضًا، فلا يتجاوز العدد الحدَّ المختار مهما كان تحديث الشاشة
+    if (state.fpsCap > 0 && now - lastRenderAt < 1000 / state.fpsCap - 1.5) { schedule(); return; }
     lastRenderAt = now;
     noteFrame(now);
     try { renderFrame(now); } catch (e) { console.error(e); }
@@ -982,7 +986,15 @@ function addFiles(fileList, layerIdx, startCol) {
     for (let c = startCol || 0; c < COLS; c++) push(layerIdx, c);
     for (let c = 0; c < COLS; c++) push(layerIdx, c);
   }
-  for (let li = 0; li < state.layers.length; li++) for (let c = 0; c < COLS; c++) push(li, c);
+  // v8: عند الإسقاط على طبقة تبقى المقاطع فيها (تُضاف أعمدة) ولا تنتقل إلى طبقات أخرى
+  else for (let li = 0; li < state.layers.length; li++) for (let c = 0; c < COLS; c++) push(li, c);
+  // v8: لا حدّ لعدد المقاطع: نضيف أعمدة جديدة عند الحاجة
+  if (slots.length < files.length && COLS < MAX_COLS) {
+    const li = layerIdx != null && state.layers[layerIdx] ? layerIdx : 0;
+    const from = COLS;
+    setCols(Math.min(MAX_COLS, COLS + files.length - slots.length));
+    for (let c = from; c < COLS; c++) push(li, c);
+  }
   let added = 0;
   for (const f of files) {
     const s = slots.shift();
@@ -1208,10 +1220,14 @@ function buildGrid() {
       });
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); if (isLearning()) return; cellMenu(e, L, c); });
       cell.addEventListener('dragenter', (e) => { e.preventDefault(); cell.classList.add('dragover'); });
-      cell.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+      cell.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = (typeof cellDragKind === 'function' && cellDragKind(e)) || 'copy'; });
+      cell.draggable = true;
+      cell.addEventListener('dragstart', (e) => { if (typeof cellDragStart === 'function') cellDragStart(e, L, c); else e.preventDefault(); });
+      cell.addEventListener('dragend', () => { if (typeof cellDragEnd === 'function') cellDragEnd(); });
       cell.addEventListener('dragleave', () => cell.classList.remove('dragover'));
       cell.addEventListener('drop', (e) => {
         e.preventDefault(); e.stopPropagation(); cell.classList.remove('dragover');
+        if (typeof cellDropClip === 'function' && cellDropClip(e, L, c)) return;
         if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files, layerIndex(L), c);
       });
       cells.appendChild(cell);
@@ -1598,6 +1614,7 @@ function relabelAll() {
   $('#gpuInfo').textContent = state.gpuText || '';
   v6Relabel();
   if (typeof v7Relabel === 'function') v7Relabel();
+  if (typeof v8Relabel === 'function') v8Relabel();
   sizePreview();
 }
 

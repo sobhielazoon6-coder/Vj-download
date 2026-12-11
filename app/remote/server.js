@@ -171,7 +171,7 @@ function readBody(req, max) {
 }
 function info() {
   return {
-    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v7', name: S.name, id: serverId(),
+    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v8', name: S.name, id: serverId(),
     port: S.port, ws: '/ws', pairing: !!DEV.pairInfo() && DEV.pairInfo().left > 0
   };
 }
@@ -290,8 +290,9 @@ function heartbeat() {
 function kickDevice(id, reason) {
   for (const s of Array.from(S.sessions)) if (s.dev.id === id) { wsSend(s.ws, { type: 'bye', reason }); s.ws.close(4004, reason); }
 }
+// v8: هاتف المسؤول (owner) لا يُفصل أبدًا بزر «فصل الكل»؛ يُلغى وصوله فقط بإلغاء صريح من قائمة الأجهزة
 function disconnectAll(exceptId) {
-  for (const s of Array.from(S.sessions)) if (s.dev.id !== exceptId) { wsSend(s.ws, { type: 'bye', reason: 'disconnect_all' }); s.ws.close(4005, 'disconnect_all'); }
+  for (const s of Array.from(S.sessions)) if (s.dev.id !== exceptId && s.dev.role !== 'owner') { wsSend(s.ws, { type: 'bye', reason: 'disconnect_all' }); s.ws.close(4005, 'disconnect_all'); }
   logLine('disconnect_all', null, '');
 }
 function clientsChanged() {

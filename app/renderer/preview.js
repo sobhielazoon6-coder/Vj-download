@@ -25,7 +25,8 @@ i18nAdd({
 const CP = { clip: null, loadedUrl: '', listen: false, drag: null, wasPlaying: false };
 
 function cpVideo() { return $('#cpVideo'); }
-function cpVisible() { const pane = document.querySelector('.tabpane[data-pane="clip"]'); return pane && !pane.hidden; }
+// v8: معاينة المقطع ظاهرة دائمًا في الجانب، فنحمّل المقطع حتى لو كانت لوحة المقطع مخفية
+function cpVisible() { if (document.getElementById('clipMon')) return true; const pane = document.querySelector('.tabpane[data-pane="clip"]'); return pane && !pane.hidden; }
 
 /* يختار المقطع الظاهر في شاشة المعاينة. لا يُحمَّل الفيديو إلا عندما تكون لوحة المقطع ظاهرة، لتخفيف الحمل */
 function previewClip(clip, autoplay) {

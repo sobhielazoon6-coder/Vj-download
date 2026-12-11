@@ -79,6 +79,7 @@ function findDisplay(o) {
     (o.displayIndex ? OUT.displays.find((d) => d.index === o.displayIndex && !d.primary) : null) || null;
 }
 function outPixelSize(o) {
+  if (o.size && o.size.w > 0 && o.size.h > 0) return { w: o.size.w, h: o.size.h }; // v8: حجم حدده المستخدم
   const d = findDisplay(o);
   if (d) return { w: d.pixelWidth, h: d.pixelHeight };
   if (o.rt && o.rt.pw) return { w: o.rt.pw, h: o.rt.ph };
@@ -93,6 +94,7 @@ function outputsAutoComp() {
     const d = findDisplay(o);
     return d ? { w: d.pixelWidth, h: d.pixelHeight } : { w: 1920, h: 1080 };
   });
+  if (OUT.layout === 'smart' && typeof smartTotal === 'function') { const t2 = smartTotal(); if (t2) return t2; }
   if (OUT.layout === 'spread') {
     return { w: sizes.reduce((a, s) => a + s.w, 0), h: Math.max(...sizes.map((s) => s.h)) };
   }
@@ -101,7 +103,7 @@ function outputsAutoComp() {
 
 /* ===================== التخزين ===================== */
 function outputsSerialize() {
-  return { layout: OUT.layout, list: OUT.list.map((o) => ({ id: o.id, name: o.name, displayId: o.displayId, displayIndex: o.displayIndex, slices: o.slices })) };
+  return { layout: OUT.layout, smart: OUT.smart || null, list: OUT.list.map((o) => ({ id: o.id, name: o.name, displayId: o.displayId, displayIndex: o.displayIndex, size: o.size || null, slices: o.slices })) };
 }
 function sanitizeSlice(s, n) {
   const d = newSlice(n);
@@ -126,13 +128,15 @@ function sanitizeSlice(s, n) {
 function outputsLoad(saved) {
   OUT.list = [];
   if (saved && Array.isArray(saved.list) && saved.list.length) {
-    OUT.layout = saved.layout === 'spread' ? 'spread' : 'same';
+    OUT.layout = ['spread', 'smart'].includes(saved.layout) ? saved.layout : 'same';
+    if (saved.smart && typeof saved.smart === 'object') OUT.smart = { arr: ['h', 'v', 'grid'].includes(saved.smart.arr) ? saved.smart.arr : 'h', cols: clamp(Number(saved.smart.cols) || 2, 1, 16), overlap: clamp(Number(saved.smart.overlap) || 0, 0, 4000) };
     saved.list.slice(0, 16).forEach((so, i) => {
       const o = newOutput(i + 1, null);
       if (typeof so.id === 'string') o.id = so.id;
       if (typeof so.name === 'string') o.name = so.name.slice(0, 40);
       o.displayId = (so.displayId === '' || so.displayId == null) ? '' : Number(so.displayId);
       o.displayIndex = Number(so.displayIndex) || 0;
+      if (so.size && so.size.w > 0 && so.size.h > 0) o.size = { w: clamp(Math.round(so.size.w), 16, 16384), h: clamp(Math.round(so.size.h), 16, 16384) };
       o.slices = (Array.isArray(so.slices) && so.slices.length ? so.slices.slice(0, 32) : [null]).map((s, k) => sanitizeSlice(s, k + 1));
       OUT.list.push(o);
     });
@@ -357,6 +361,8 @@ function outputsFeedIds() {
     if (!o.rt || !o.rt.win || o.rt.win.closed) continue;
     for (const s of o.slices) if (s.on && !s.mask && s.input && s.input !== 'comp') ids.add(s.input);
   }
+  // v8: المحرر المتقدم يعرض مصدر الجزء المحدد ومعاينة الشاشة، فنحجز لها الطبقات المطلوبة
+  if (!$('#aoModal').hidden) { const o = selOut(); if (o) for (const s of o.slices) if (!s.mask && s.input && s.input !== 'comp') ids.add(s.input); }
   return ids;
 }
 function liveOuts() { return OUT.list.filter((o) => o.rt && o.rt.win && !o.rt.win.closed && o.rt.br); }
@@ -389,7 +395,7 @@ function outputsPresent() {
     if (tg.o) tg.o.rt.frames = (tg.o.rt.frames || 0) + 1;
   }
   bindQuad();
-  if (!$('#aoModal').hidden) aoDraw();
+  if (!$('#aoModal').hidden) { aoDraw(); if (typeof v8AfterPresent === 'function') v8AfterPresent(); }
 }
 
 /* v7: لقطة صغيرة صحيحة الاتجاه للهاتف وللمحرّر المتقدم.
@@ -756,7 +762,7 @@ function aoProps() {
   const s = selSlice();
   box.innerHTML = '';
   if (!s) return;
-  const W = state.comp.w, H = state.comp.h;
+  const W = (state.base && state.base.w) || state.comp.w, H = (state.base && state.base.h) || state.comp.h; // v8: بكسلات حقيقية
   const h3 = (k) => { const e = document.createElement('h3'); e.textContent = t(k); box.appendChild(e); };
   if (s.mask) { aoMaskProps(box, s, h3); return; }
   h3('sliceSrc');
@@ -765,9 +771,11 @@ function aoProps() {
   for (const [lab, k, base] of fields) {
     const l = document.createElement('label'); l.className = 'field';
     const sp = document.createElement('span'); sp.textContent = lab;
-    const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'num'; inp.value = Math.round(s.src[k] * base);
+    const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.className = 'num'; inp.dataset.expr = '1'; inp.dir = 'ltr'; inp.value = Math.round(s.src[k] * base);
     inp.addEventListener('change', () => {
-      let v = (parseFloat(inp.value) || 0) / base;
+      const ev = typeof evalExpr === 'function' ? evalExpr(inp.value) : parseFloat(inp.value);
+      if (!Number.isFinite(ev)) { inp.value = Math.round(s.src[k] * base); return; }
+      let v = ev / base;
       if (k === 'w' || k === 'h') v = clamp(v, 0.01, 1); else v = clamp(v, 0, 0.99);
       s.src[k] = v;
       s.src.w = Math.min(s.src.w, 1 - s.src.x); s.src.h = Math.min(s.src.h, 1 - s.src.y);
@@ -899,8 +907,11 @@ function aoDraw() {
   x.fillRect(aoView.x, aoView.y, aoView.w, aoView.h);
   if (OUT.mode === 'input') {
     x.globalAlpha = 0.9;
-    try { x.drawImage(compImage(), aoView.x, aoView.y, aoView.w, aoView.h); } catch (e) { /* لا صورة بعد */ }
+    const ss = selSlice();
+    const bg = (typeof v8SourceImage === 'function' && ss && !ss.mask) ? v8SourceImage(ss.input) : compImage();
+    try { x.drawImage(bg, aoView.x, aoView.y, aoView.w, aoView.h); } catch (e) { /* لا صورة بعد */ }
     x.globalAlpha = 1;
+    if (typeof v8DrawOtherScreens === 'function') v8DrawOtherScreens(x, o, dpr);
     o.slices.forEach((s, i) => {
       if (s.mask) return;
       const pts = srcCorners(s).map(toView);
@@ -933,6 +944,7 @@ function aoDraw() {
   x.strokeStyle = 'rgba(255,255,255,0.25)';
   x.lineWidth = dpr;
   x.strokeRect(aoView.x, aoView.y, aoView.w, aoView.h);
+  if (typeof v8DrawGuides === 'function') v8DrawGuides(x, dpr);
 }
 /* شبكة النقاط: الخطوط المنحنية ثم النقاط */
 function aoMesh(w, dpr) {
@@ -1020,10 +1032,20 @@ function bindAoCanvas() {
     const cur = fromView(p[0], p[1]);
     let dx = cur[0] - aoDrag.start[0], dy = cur[1] - aoDrag.start[1];
     const snap = (v) => (e.shiftKey ? v : (Math.abs(v - Math.round(v * 20) / 20) < 0.006 ? Math.round(v * 20) / 20 : v));
+    const mag = typeof v8Magnet === 'function' && !e.shiftKey ? v8Magnet(o, s) : null; // v8: مغناطيس
+    if (mag) mag.reset();
     if (OUT.mode === 'input') {
       const r0 = aoDrag.orig.src;
       if (aoDrag.corner < 0) {
-        s.src.x = snap(clamp(r0.x + dx, 0, 1 - r0.w)); s.src.y = snap(clamp(r0.y + dy, 0, 1 - r0.h));
+        let nx = clamp(r0.x + dx, 0, 1 - r0.w), ny = clamp(r0.y + dy, 0, 1 - r0.h);
+        if (mag) { nx = mag.moveX(nx, r0.w); ny = mag.moveY(ny, r0.h); } else { nx = snap(nx); ny = snap(ny); }
+        s.src.x = clamp(nx, 0, 1 - r0.w); s.src.y = clamp(ny, 0, 1 - r0.h);
+      } else if (mag) {
+        let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h;
+        const c = aoDrag.corner;
+        if (c === 0 || c === 3) x1 = clamp(mag.x(x1 + dx), 0, x2 - 0.01); else x2 = clamp(mag.x(x2 + dx), x1 + 0.01, 1);
+        if (c === 0 || c === 1) y1 = clamp(mag.y(y1 + dy), 0, y2 - 0.01); else y2 = clamp(mag.y(y2 + dy), y1 + 0.01, 1);
+        s.src = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
       } else {
         let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h;
         const c = aoDrag.corner;
@@ -1035,15 +1057,16 @@ function bindAoCanvas() {
       const q = aoDrag.orig.warp.pts[aoDrag.meshPt];
       s.warp.pts[aoDrag.meshPt] = [snap(clamp(q[0] + dx, -1, 2)), snap(clamp(q[1] + dy, -1, 2))];
     } else if (aoDrag.corner < 0) {
+      if (mag) { const d2 = mag.moveQuad(aoDrag.orig.dst, dx, dy); dx = d2[0]; dy = d2[1]; }
       s.dst = aoDrag.orig.dst.map((q) => [q[0] + dx, q[1] + dy]);
       if (meshValid(s.warp) && aoDrag.orig.warp) s.warp.pts = aoDrag.orig.warp.pts.map((q) => [q[0] + dx, q[1] + dy]);
     } else {
       const q = aoDrag.orig.dst[aoDrag.corner];
-      s.dst[aoDrag.corner] = [snap(clamp(q[0] + dx, -1, 2)), snap(clamp(q[1] + dy, -1, 2))];
+      s.dst[aoDrag.corner] = mag ? [mag.x(clamp(q[0] + dx, -1, 2)), mag.y(clamp(q[1] + dy, -1, 2))] : [snap(clamp(q[0] + dx, -1, 2)), snap(clamp(q[1] + dy, -1, 2))];
     }
     aoDraw();
   });
-  const end = () => { if (aoDrag) { aoDrag = null; aoProps(); saveSoon(); } };
+  const end = () => { if (typeof v8ClearGuides === 'function') v8ClearGuides(); if (aoDrag) { aoDrag = null; aoProps(); saveSoon(); } aoDraw(); };
   aoCanvas.addEventListener('pointerup', end);
   aoCanvas.addEventListener('pointercancel', end);
   new ResizeObserver(() => { if (!$('#aoModal').hidden) { aoSize(); aoDraw(); } }).observe($('#aoCanvasWrap'));

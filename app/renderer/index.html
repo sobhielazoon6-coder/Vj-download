@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>vj_v7</title>
+<title>vj_v8</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="studio">
@@ -12,7 +12,7 @@
 <header id="topbar" class="appear">
   <div class="brand">
     <div class="logo"><span>VJ</span></div>
-    <div class="brand-txt"><b>vj_v7</b><small data-i18n="tagline"></small></div>
+    <div class="brand-txt"><b>vj_v8</b><small data-i18n="tagline"></small></div>
   </div>
   <div class="tb-actions">
     <button id="btnAdd" class="btn primary"><i class="ic-plus"></i><span data-i18n="addMedia"></span></button>
@@ -21,6 +21,7 @@
     <button id="btnLive" class="btn out"><span class="live-dot"></span><span class="lbl"></span></button>
     <button id="btnPhone" class="btn phone-btn"><span class="ph-ic">📱</span><span data-i18n="phone"></span><span class="ph-count"></span></button>
     <button id="btnLearn" class="btn"><span data-i18n="learn"></span></button>
+    <button id="btnMore" class="btn"><span data-i18n="more"></span><i class="more-dots">⋯</i></button>
     <button id="btnLang" class="btn ghost lang">EN</button>
   </div>
   <div class="tb-stats">
@@ -284,8 +285,13 @@
 
 
   <aside id="side">
+    <div id="sideSplit" data-i18n-title="sideResize"></div>
+    <section class="panel appear" id="clipMonPanel">
+      <div class="panel-title"><h2 data-i18n="clipMon"></h2><span class="cm-name" id="clipMonName"></span><button class="btn sm ghost" id="clipMonPlay"><i class="tri"></i></button><button class="btn sm primary" id="clipMonTake" data-i18n="takeLive"></button></div>
+      <div id="clipMonWrap"><canvas id="clipMon"></canvas><div id="clipMonEmpty" data-i18n="clipMonEmpty"></div></div>
+    </section>
     <section class="panel appear" id="previewPanel">
-      <div class="panel-title"><h2 data-i18n="preview"></h2><button class="btn sm ghost" id="btnBigPrev" data-i18n="bigger"></button></div>
+      <div class="panel-title"><h2 data-i18n="outputMon"></h2><button class="btn sm ghost" id="btnBigPrev" data-i18n="bigger"></button></div>
       <div id="previewWrap"><canvas id="preview"></canvas><div id="previewEmpty" data-i18n="previewEmpty"></div></div>
       <div class="master">
         <div class="sl master-sl" style="--c:#ffffff" data-map="master">
@@ -340,6 +346,7 @@
       <div class="ao-head-actions">
         <button class="btn sm" id="aoSpread" data-i18n="spreadH"></button>
         <button class="btn sm" id="aoSame" data-i18n="sameAll"></button>
+        <button class="btn sm primary" id="aoSmart" data-i18n="smartLayout"></button>
         <button class="btn sm primary" id="aoClose" data-i18n="close"></button>
       </div>
     </div>
@@ -349,6 +356,8 @@
         <div id="aoOutputs"></div>
         <div class="ao-list-head"><h3 data-i18n="slices"></h3><span class="ao-btns"><button class="btn sm" id="aoAddSlice" data-i18n="addSlice"></button><button class="btn sm" id="aoAddMask" data-i18n="addMask"></button></span></div>
         <div id="aoSlices"></div>
+        <div class="ao-list-head"><h3 data-i18n="aoPrevTitle"></h3></div>
+        <div id="aoPrevWrap"><canvas id="aoPrev"></canvas></div>
       </div>
       <div class="ao-stage">
         <div class="seg seg2" id="aoModeSeg">
@@ -360,8 +369,25 @@
       </div>
       <div class="ao-props" id="aoProps"></div>
     </div>
+    <div id="smartBox" hidden>
+      <div class="smart-card">
+        <h3 data-i18n="smartLayout"></h3>
+        <p class="note" data-i18n="smartNote"></p>
+        <div class="seg seg3" id="smartArr">
+          <button data-v="h" data-i18n="arrH"></button><button data-v="v" data-i18n="arrV"></button><button data-v="grid" data-i18n="arrGrid"></button>
+        </div>
+        <div class="smart-opts">
+          <label class="field" id="smartColsF"><span data-i18n="gridCols"></span><input id="smartCols" class="num" data-expr="1" type="text" inputmode="decimal" dir="ltr" value="2"></label>
+          <label class="field"><span data-i18n="overlapPx"></span><input id="smartOverlap" class="num" data-expr="1" type="text" inputmode="decimal" dir="ltr" value="0"></label>
+        </div>
+        <div id="smartList"></div>
+        <p class="smart-total"><span data-i18n="totalRes"></span> <b id="smartTotal" dir="ltr"></b></p>
+        <div class="dlg-btns"><button class="btn" id="smartCancel" data-i18n="cancel"></button><button class="btn primary" id="smartApply" data-i18n="apply"></button></div>
+      </div>
+    </div>
   </div>
 </div>
+<div id="infoDlg" hidden><div class="dlg-box info-card"><h3 id="infoTitle"></h3><pre id="infoBody" dir="auto"></pre><div class="dlg-btns"><button class="btn" id="infoSave" data-i18n="saveReport"></button><button class="btn primary" id="infoClose" data-i18n="close"></button></div></div></div>
 
 <!-- التحكم من الهاتف -->
 <div id="phModal" hidden>
@@ -432,6 +458,7 @@
 <script src="outputs.js"></script>
 <script src="v6.js"></script>
 <script src="v7.js"></script>
+<script src="v8.js"></script>
 <script src="control.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="remote.js"></script>

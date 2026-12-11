@@ -10,7 +10,7 @@ function cloudflaredPath() { return path.join(T.userData, 'cloudflared.exe'); }
 function download(url, dest, redirects) {
   return new Promise((resolve, reject) => {
     const https = require('https');
-    https.get(url, { headers: { 'User-Agent': 'vj_v7' } }, (res) => {
+    https.get(url, { headers: { 'User-Agent': 'vj_v8' } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && (redirects || 0) < 6) {
         res.resume();
         download(new URL(res.headers.location, url).toString(), dest, (redirects || 0) + 1).then(resolve, reject);

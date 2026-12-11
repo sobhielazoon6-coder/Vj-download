@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 env:
-  NAME: vj_v7
-  MAJOR: "7"
+  NAME: vj_v8
+  MAJOR: "8"
 
 jobs:
   build:

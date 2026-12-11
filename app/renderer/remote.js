@@ -22,8 +22,8 @@ i18nAdd({
     roleOwner: 'مالك: تحكم كامل', roleOperator: 'مشغّل: المشاهد والوسائط', roleLighting: 'إضاءة: السطوع والإطفاء', roleViewer: 'مشاهد: مراقبة فقط',
     rOwner: 'مالك', rOperator: 'مشغّل', rLighting: 'إضاءة', rViewer: 'مشاهد',
     phDevices: 'الأجهزة الموثوقة', phNoDevices: 'لا توجد أجهزة بعد.', phOnline: 'متصل الآن', phOffline: 'غير متصل', phRevoked: 'مُلغى',
-    phRevoke: 'إلغاء الوصول', phForget: 'حذف', phDisconnectAll: 'فصل كل الأجهزة',
-    phConfirmRevoke: 'إلغاء وصول «{n}»؟ سيُفصل فورًا ولن يدخل إلا بإقران جديد.', phConfirmDisc: 'فصل كل الأجهزة المتصلة الآن؟ تستطيع الأجهزة الموثوقة العودة.',
+    phRevoke: 'إلغاء الوصول', phForget: 'حذف', phDisconnectAll: 'فصل كل الأجهزة (عدا المسؤول)',
+    phConfirmRevoke: 'إلغاء وصول «{n}»؟ سيُفصل فورًا ولن يدخل إلا بإقران جديد.', phConfirmDisc: 'فصل كل الأجهزة المتصلة الآن؟ هاتف المسؤول يبقى متصلًا، وتستطيع الأجهزة الموثوقة العودة.',
     phNoNet: 'لا توجد شبكة على اللابتوب الآن. شغّل الهوت سبوت أو اتصل براوتر.',
     phLocked: 'القفل مع «{n}»: الأجهزة الأخرى تشاهد فقط (المالك يستطيع التحكم دائمًا).', phUnlock: 'فتح القفل', phMdns: 'الاسم على الشبكة',
     phClients: 'الأجهزة المتصلة: {n}', phAuto: 'تشغيل خادم التحكم تلقائيًا عند فتح البرنامج',
@@ -53,8 +53,8 @@ i18nAdd({
     roleOwner: 'Owner: full control', roleOperator: 'Operator: scenes and media', roleLighting: 'Lighting: brightness and blackout', roleViewer: 'Viewer: monitor only',
     rOwner: 'Owner', rOperator: 'Operator', rLighting: 'Lighting', rViewer: 'Viewer',
     phDevices: 'Trusted devices', phNoDevices: 'No devices yet.', phOnline: 'Online', phOffline: 'Offline', phRevoked: 'Revoked',
-    phRevoke: 'Revoke', phForget: 'Delete', phDisconnectAll: 'Disconnect all',
-    phConfirmRevoke: 'Revoke access for "{n}"? It is disconnected now and needs a new pairing.', phConfirmDisc: 'Disconnect all connected devices now? Trusted devices can come back.',
+    phRevoke: 'Revoke', phForget: 'Delete', phDisconnectAll: 'Disconnect all (except owner)',
+    phConfirmRevoke: 'Revoke access for "{n}"? It is disconnected now and needs a new pairing.', phConfirmDisc: 'Disconnect all connected devices now? Owner phones stay connected. Trusted devices can come back.',
     phNoNet: 'The laptop has no network right now. Start the hotspot or connect to a router.',
     phLocked: 'Locked by "{n}": other devices can only watch (the owner can always control).', phUnlock: 'Unlock', phMdns: 'Network name',
     phClients: 'Devices connected: {n}', phAuto: 'Start the control server when the program opens',
@@ -107,7 +107,7 @@ function remoteBuildState() {
   const prog = scProgram(), used = scUsed();
   const mon = remoteMonitor();
   return {
-    app: 'vj_v7', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
+    app: 'vj_v8', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
     muteAll: state.muteAll, blackout: state.blackout, live: typeof outputsAnyLive === 'function' && outputsAnyLive(),
     fps: Number(($('#fps') && $('#fps').textContent) || 0), sel: selL() ? selL().id : null,
     active: state.layers.filter((L) => L.cur).length, layers,
@@ -511,7 +511,7 @@ async function remoteInit(saved) {
   RM.pass = typeof saved.pass === 'string' && /^[\x20-\x7e]{12,63}$/.test(saved.pass) ? saved.pass : newPass();
   RM.mode = ['hotspot', 'lan', 'net'].includes(saved.mode) ? saved.mode : 'hotspot';
   RM.pairRole = ROLE_LIST.includes(saved.pairRole) ? saved.pairRole : 'operator';
-  RM.auto = !!saved.auto;
+  RM.auto = saved.auto === undefined ? true : !!saved.auto; // v8: يعمل تلقائيًا ما لم يُطفأ
   if (!window.vjAPI || !window.vjAPI.remoteStart) { const b = $('#btnPhone'); if (b) b.hidden = true; return; }
   window.vjAPI.onRemoteCmd(remoteOnCmd);
   window.vjAPI.onRemoteEvent((e) => {

@@ -41,7 +41,7 @@ const I18N = {
     aOutBlack: '«{n}» على الأسود', aOutTest: '«{n}» تعرض صورة اختبار', aClipErr: '{v} مقطع لا يعمل', aBlackout: 'الصورة مطفأة',
     lockMe: 'قفل التحكم لي', unlock: 'فتح القفل', lockedMe: 'التحكم مقفل لهذا الهاتف. الأجهزة الأخرى تشاهد فقط.', lockedOther: 'التحكم مقفل مع «{n}». يمكنك المشاهدة فقط.',
     lockedErr: 'التحكم مقفل مع جهاز آخر', thisPhone: 'هذا الهاتف', devices: 'الأجهزة الموثوقة', disconnectAll: 'فصل كل الأجهزة',
-    online: 'متصل', offlineD: 'غير متصل', revokedD: 'ملغى', revoke: 'إلغاء', cfRevoke: 'إلغاء وصول «{n}»؟', cfDiscAll: 'فصل كل الأجهزة الأخرى الآن؟',
+    online: 'متصل', offlineD: 'غير متصل', revokedD: 'ملغى', revoke: 'إلغاء', cfRevoke: 'إلغاء وصول «{n}»؟', cfDiscAll: 'فصل كل الأجهزة الأخرى الآن؟ هواتف المسؤول تبقى متصلة.',
     ownerOnly: 'إدارة الأجهزة للمالك فقط.', noScene: 'لا يوجد مشهد', mb: 'م.ب', gb: 'غ.ب'
   },
   en: {
@@ -83,7 +83,7 @@ const I18N = {
     aOutBlack: '"{n}" is on black', aOutTest: '"{n}" shows a test pattern', aClipErr: '{v} clip(s) cannot play', aBlackout: 'Blackout is on',
     lockMe: 'Lock control to me', unlock: 'Unlock', lockedMe: 'Control is locked to this phone. Other devices can only watch.', lockedOther: 'Control is locked by "{n}". You can only watch.',
     lockedErr: 'Control is locked by another device', thisPhone: 'This phone', devices: 'Trusted devices', disconnectAll: 'Disconnect all devices',
-    online: 'Online', offlineD: 'Offline', revokedD: 'Revoked', revoke: 'Revoke', cfRevoke: 'Revoke "{n}"?', cfDiscAll: 'Disconnect all other devices now?',
+    online: 'Online', offlineD: 'Offline', revokedD: 'Revoked', revoke: 'Revoke', cfRevoke: 'Revoke "{n}"?', cfDiscAll: 'Disconnect all other devices now? Owner phones stay connected.',
     ownerOnly: 'Only the owner manages devices.', noScene: 'No scene', mb: 'MB', gb: 'GB'
   }
 };

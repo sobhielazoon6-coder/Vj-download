@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('vjAPI', {
-  version: 'vj_v7',
+  version: 'vj_v8',
   getDisplays: () => ipcRenderer.invoke('vj:displays'),
   prepareOutput: (frameName, displayId) => ipcRenderer.invoke('vj:prepare-output', frameName, displayId),
   onDisplaysChanged: (cb) => {

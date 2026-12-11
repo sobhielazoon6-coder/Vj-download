@@ -25,6 +25,7 @@ async function boot() {
   state.gpuText = 'WebGL ' + glVersion + ' · ' + gname;
   $('#gpuInfo').textContent = state.gpuText;
 
+  if (Number.isInteger(saved.cols)) COLS = clamp(saved.cols, 10, MAX_COLS); // v8
   const savedLayers = Array.isArray(saved.layers) ? saved.layers.slice(0, MAX_LAYERS) : [];
   if (savedLayers.length) {
     for (const sl of savedLayers) {
@@ -58,6 +59,7 @@ async function boot() {
   selectLayer(0);
   v6Init(saved);
   v7Init(saved);
+  if (typeof v8Init === 'function') v8Init(saved);
   setMaster(state.master);
   setMasterVol(state.masterVol);
   paintBlackout();
