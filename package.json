@@ -1,0 +1,8 @@
+{
+  "name": "vj-build",
+  "private": true,
+  "description": "Builds the vj Windows installer",
+  "devDependencies": {
+    "electron-builder": "26.0.12"
+  }
+}

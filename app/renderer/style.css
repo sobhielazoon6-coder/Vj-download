@@ -548,3 +548,10 @@ body[data-theme="studio"] ::-webkit-scrollbar-thumb:hover{background:rgba(255,25
 .toast .t-act:hover{background:rgb(var(--acc-rgb) / .15)}
 
 #dlg[hidden],#ctxMenu[hidden],#bigPrev[hidden]{display:none}
+
+/* ===== v7 ===== */
+.cell .conv{position:absolute;inset:auto 6px 22px 6px;padding:3px 6px;border-radius:6px;background:rgba(10,14,22,.82);color:#9fe8ff;font-size:11px;text-align:center;pointer-events:none;animation:convPulse 1.6s ease-in-out infinite}
+@keyframes convPulse{0%,100%{opacity:.75}50%{opacity:1}}
+.upd-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.upd-btns [hidden]{display:none}
+#numKeySeg{margin-top:10px}

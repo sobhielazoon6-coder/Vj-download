@@ -163,6 +163,7 @@ uniform vec4 uSoft;
 uniform float uGamma;
 uniform float uTest;
 uniform vec2 uFlip;
+uniform float uYUp;   // v7: صورة من ذاكرة الرسم (FBO) أسطرها من الأسفل، فنقلب القراءة
 uniform vec2 uRes;
 uniform float uMask;
 uniform float uFeather;
@@ -198,7 +199,7 @@ void main(){
   if (uFlip.y > 0.5) st.y = 1.0 - st.y;
   vec3 c;
   if (uTest > 0.5) c = testPat(st);
-  else c = texture2D(uTex, uSrc.xy + st * uSrc.zw).rgb;
+  else { vec2 p = uSrc.xy + st * uSrc.zw; if (uYUp > 0.5) p.y = 1.0 - p.y; c = texture2D(uTex, p).rgb; }
   float f = ramp(st.x, uSoft.x) * ramp(1.0 - st.x, uSoft.y) * ramp(st.y, uSoft.z) * ramp(1.0 - st.y, uSoft.w);
   gl_FragColor = vec4(c * f, 1.0);
 }`;
@@ -322,6 +323,7 @@ function drawSlice(s, tex, W, H, allTest) {
   gl.uniform1f(u.uGamma, s.gamma);
   gl.uniform1f(u.uTest, (s.test || allTest) ? 1 : 0);
   gl.uniform2f(u.uFlip, s.flipH ? 1 : 0, s.flipV ? 1 : 0);
+  if (u.uYUp) gl.uniform1f(u.uYUp, 1); // v7: إصلاح الصورة المقلوبة منذ v6
   const g = sliceGeom(s);
   let e = GEO.get(s.id);
   if (!e || e.g !== g) {
@@ -363,24 +365,21 @@ function outputsPresent() {
   if (!prevCtx) prevCtx = prevCanvas.getContext('bitmaprenderer');
   const live = liveOuts();
   const targets = [];
-  let pv = state.prevPx;
+  // v7: لوحة رسم واحدة بحجم ثابت (أكبر شاشة تعمل). كل نافذة تمدّ الصورة إلى حجمها،
+  // فلا تُعاد حجز ذاكرة اللوحة في كل إطار (كان ذلك سبب تقطيع مع شاشات بأحجام مختلفة).
+  let SW = state.prevPx.w, SH = state.prevPx.h;
   if (live.length) {
-    // المعاينة بحجم أول شاشة (ممددة) حتى لا يتغير حجم لوحة الرسم في كل إطار
-    const cnt = new Map();
-    for (const o of live) { const k = o.rt.pw + 'x' + o.rt.ph; cnt.set(k, (cnt.get(k) || 0) + 1); }
-    let best = null, bn = 0;
-    for (const [k, n] of cnt) if (n > bn) { best = k; bn = n; }
-    const m = /^(\d+)x(\d+)$/.exec(best);
-    if (m) pv = { w: Number(m[1]), h: Number(m[2]) };
+    SW = 2; SH = 2;
+    for (const o of live) { SW = Math.max(SW, o.rt.pw); SH = Math.max(SH, o.rt.ph); }
+    SW = Math.min(SW, 8192); SH = Math.min(SH, 8192);
   }
-  targets.push({ w: pv.w, h: pv.h, ctx: prevCtx, o: null });
+  targets.push({ w: SW, h: SH, ctx: prevCtx, o: null });
   for (const o of live) targets.push({ w: o.rt.pw, h: o.rt.ph, ctx: o.rt.br, o });
-  targets.sort((a, b) => (a.w * 100000 + a.h) - (b.w * 100000 + b.h));
+  if (glCanvas.width !== SW || glCanvas.height !== SH) { glCanvas.width = SW; glCanvas.height = SH; }
   for (const tg of targets) {
     if (!tg.ctx) continue;
-    if (glCanvas.width !== tg.w || glCanvas.height !== tg.h) { glCanvas.width = tg.w; glCanvas.height = tg.h; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, tg.w, tg.h);
+    gl.viewport(0, 0, SW, SH);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -391,6 +390,41 @@ function outputsPresent() {
   }
   bindQuad();
   if (!$('#aoModal').hidden) aoDraw();
+}
+
+/* v7: لقطة صغيرة صحيحة الاتجاه للهاتف وللمحرّر المتقدم.
+   كانت تُنسخ من لوحة المعاينة، وعلى بعض البطاقات (D3D11) تخرج النسخة مقلوبة. الآن نقرأ البكسلات
+   من بطاقة الرسم بأنفسنا ونرتب الأسطر من الأعلى إلى الأسفل، فالنتيجة واحدة على كل الأجهزة. */
+const SNAP = { fb: null, tex: null, w: 0, h: 0, cv: null, cx: null, buf: null, img: null, seq: -1 };
+function compSnapshot(maxW) {
+  if (!gl || gl.isContextLost() || !compTex) return SNAP.cv;
+  const w = Math.max(2, Math.min(Math.round(maxW), state.comp.w));
+  const h = Math.max(2, Math.round(w * state.comp.h / state.comp.w));
+  if (SNAP.cv && SNAP.seq === renderSeq && SNAP.w === w && SNAP.h === h) return SNAP.cv;
+  if (!SNAP.fb || !gl.isFramebuffer(SNAP.fb) || SNAP.w !== w || SNAP.h !== h) {
+    const r = fboPair(SNAP.tex && gl.isTexture(SNAP.tex) ? SNAP.tex : null, SNAP.fb && gl.isFramebuffer(SNAP.fb) ? SNAP.fb : null, w, h);
+    SNAP.tex = r.tex; SNAP.fb = r.fb; SNAP.w = w; SNAP.h = h;
+    if (!SNAP.cv) { SNAP.cv = document.createElement('canvas'); SNAP.cx = SNAP.cv.getContext('2d', { alpha: false }); }
+    SNAP.cv.width = w; SNAP.cv.height = h;
+    SNAP.buf = new Uint8Array(w * h * 4);
+    SNAP.img = SNAP.cx.createImageData(w, h);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SNAP.fb);
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  drawOutQuad(compTex, FULL_SLICE, w, h, false);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, SNAP.buf);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  bindQuad();
+  // أسطر GL تبدأ من الأسفل، والصورة تبدأ من الأعلى
+  const row = w * 4, dst = SNAP.img.data, src = SNAP.buf;
+  for (let y = 0; y < h; y++) dst.set(src.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+  for (let i = 3; i < dst.length; i += 4) dst[i] = 255;
+  SNAP.cx.putImageData(SNAP.img, 0, 0);
+  SNAP.seq = renderSeq;
+  return SNAP.cv;
 }
 
 function setupOutGL(rt) {

@@ -135,7 +135,7 @@ function start(opts) {
   M.port = opts.port; M.id = String(opts.id || '').slice(0, 16); M.name = opts.name || 'vj';
   M.addrs = (opts.addrs || []).slice(0, 8);
   M.host = 'vj-' + M.id.slice(0, 8) + '.local';
-  M.inst = cleanLabel('vj_v6 ' + M.name);
+  M.inst = cleanLabel('vj_v7 ' + M.name);
   M.err = '';
   try {
     const s = dgram.createSocket({ type: 'udp4', reuseAddr: true });

@@ -171,7 +171,7 @@ function readBody(req, max) {
 }
 function info() {
   return {
-    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v6', name: S.name, id: serverId(),
+    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v7', name: S.name, id: serverId(),
     port: S.port, ws: '/ws', pairing: !!DEV.pairInfo() && DEV.pairInfo().left > 0
   };
 }

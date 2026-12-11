@@ -1,0 +1,34 @@
+appId: com.az.vj
+productName: vj
+copyright: Az
+electronVersion: 45.7.0
+asar: false
+directories:
+  app: app
+  output: dist
+extraResources:
+  - from: ffmpeg/ffmpeg.exe
+    to: ffmpeg/ffmpeg.exe
+win:
+  icon: app/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: zip
+      arch: [x64]
+  artifactName: ${env.NAME}.${ext}
+  electronLanguages: [ar, en-US]
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: vj
+  deleteAppDataOnUninstall: false
+  artifactName: vj-setup.${ext}
+publish:
+  provider: github
+  owner: sobhielazoon6-coder
+  repo: Vj-download
+  releaseType: release

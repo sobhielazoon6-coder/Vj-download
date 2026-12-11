@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>vj_v6</title>
+<title>vj_v7</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="studio">
@@ -12,7 +12,7 @@
 <header id="topbar" class="appear">
   <div class="brand">
     <div class="logo"><span>VJ</span></div>
-    <div class="brand-txt"><b>vj_v6</b><small data-i18n="tagline"></small></div>
+    <div class="brand-txt"><b>vj_v7</b><small data-i18n="tagline"></small></div>
   </div>
   <div class="tb-actions">
     <button id="btnAdd" class="btn primary"><i class="ic-plus"></i><span data-i18n="addMedia"></span></button>
@@ -93,6 +93,28 @@
               <button data-v="legacy" data-i18n="engLegacy"></button>
             </div>
             <p class="note" id="engineNote"></p>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="colsTitle"></h3>
+            <div class="seg seg2" id="colClearSeg">
+              <button data-v="on" data-i18n="colClearsOn"></button>
+              <button data-v="off" data-i18n="colClearsOff"></button>
+            </div>
+            <p class="note" data-i18n="colClearsNote"></p>
+            <div class="seg seg2" id="numKeySeg">
+              <button data-v="column" data-i18n="numKeysCol"></button>
+              <button data-v="layer" data-i18n="numKeysLayer"></button>
+            </div>
+            <p class="note" data-i18n="numKeysNote"></p>
+          </div>
+          <div class="grp" id="updBox">
+            <h3 data-i18n="updTitle"></h3>
+            <p class="note"><b id="updVer"></b></p>
+            <p class="note" id="updMsg"></p>
+            <div class="upd-btns">
+              <button class="btn" id="updCheck" data-i18n="updCheck"></button>
+              <button class="btn primary" id="updRestart" data-i18n="updRestart" hidden></button>
+            </div>
           </div>
           <div class="grp">
             <h3 data-i18n="howToTitle"></h3>
@@ -409,6 +431,7 @@
 <script src="preview.js"></script>
 <script src="outputs.js"></script>
 <script src="v6.js"></script>
+<script src="v7.js"></script>
 <script src="control.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="remote.js"></script>

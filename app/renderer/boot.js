@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v6 — بدء التشغيل */
+/* vj_v7 — بدء التشغيل */
 async function boot() {
   const saved = loadSaved() || {};
   setLang(saved.lang === 'en' ? 'en' : 'ar');
@@ -57,6 +57,7 @@ async function boot() {
   buildGrid();
   selectLayer(0);
   v6Init(saved);
+  v7Init(saved);
   setMaster(state.master);
   setMasterVol(state.masterVol);
   paintBlackout();

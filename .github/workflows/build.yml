@@ -9,37 +9,47 @@ permissions:
   contents: write
 
 env:
-  ELECTRON: "45.7.0"
-  ELECTRON_SHA256: "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
-  NAME: vj_v6
+  NAME: vj_v7
+  MAJOR: "7"
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Download Electron for Windows
+      - name: Version number
         run: |
-          curl -fsSL -o electron-win.zip "https://github.com/electron/electron/releases/download/v${ELECTRON}/electron-v${ELECTRON}-win32-x64.zip"
-          echo "${ELECTRON_SHA256}  electron-win.zip" | sha256sum -c -
-      - name: Package
+          VER="${MAJOR}.0.${{ github.run_number }}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          cd app && npm pkg set version="$VER" && cat package.json
+      - name: App dependencies
+        run: cd app && npm ci --omit=dev --no-audit --no-fund
+      - name: ffmpeg for converting mov files
         run: |
-          mkdir -p out/$NAME
-          cd out/$NAME
-          unzip -q ../../electron-win.zip
-          rm -f resources/default_app.asar
-          cp -r ../../app resources/app
-          mv electron.exe $NAME.exe
-          cd locales && ls | grep -v -e '^ar.pak$' -e '^en-US.pak$' | xargs rm -f && cd ..
-          cd ../../tools && npm install --silent && node seticon2.mjs ../out/$NAME/$NAME.exe icon.ico $NAME
-          cd ../out && zip -qr -9 $NAME.zip $NAME && ls -la $NAME.zip
+          mkdir -p ffx ffmpeg
+          cd ffx && npm init -y > /dev/null && npm install ffmpeg-static@5.3.0 --no-audit --no-fund
+          cp node_modules/ffmpeg-static/ffmpeg.exe ../ffmpeg/ffmpeg.exe
+          cd .. && ls -la ffmpeg
+          ./ffmpeg/ffmpeg.exe -hide_banner -encoders | grep -E "h264_nvenc|h264_qsv|h264_amf|libx264 |libvpx-vp9" || true
+          ./ffmpeg/ffmpeg.exe -hide_banner -decoders | grep -E " prores| hap| dxv" || true
+      - name: Build installer and zip
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
+          ls -la dist
+          cat dist/latest.yml
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${NAME}-${{ github.run_number }}"
-          cp android/vj_remote.apk out/vj_remote.apk
-          gh release create "$TAG" "out/$NAME.zip" "out/vj_remote.apk" --title "$NAME" --notes "vj for Windows. Download $NAME.zip, unzip it and run $NAME.exe. Android app: vj_remote.apk." --repo "${{ github.repository }}"
+          cp android/vj_remote.apk dist/vj_remote.apk
+          gh release create "v${VER}" dist/vj-setup.exe dist/vj-setup.exe.blockmap dist/latest.yml "dist/${NAME}.zip" dist/vj_remote.apk \
+            --title "vj ${VER}" \
+            --notes "vj ${VER} for Windows. Install: download vj-setup.exe and run it. Later versions install themselves from this page. Portable copy: ${NAME}.zip. Android app: vj_remote.apk." \
+            --repo "${{ github.repository }}"

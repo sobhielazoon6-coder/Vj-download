@@ -107,7 +107,7 @@ function remoteBuildState() {
   const prog = scProgram(), used = scUsed();
   const mon = remoteMonitor();
   return {
-    app: 'vj_v6', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
+    app: 'vj_v7', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
     muteAll: state.muteAll, blackout: state.blackout, live: typeof outputsAnyLive === 'function' && outputsAnyLive(),
     fps: Number(($('#fps') && $('#fps').textContent) || 0), sel: selL() ? selL().id : null,
     active: state.layers.filter((L) => L.cur).length, layers,
@@ -221,13 +221,9 @@ function remotePushTick(force) {
   const txt = JSON.stringify(remoteBuildState());
   if (txt !== RM.lastState) { RM.lastState = txt; window.vjAPI.remoteState(txt); }
   if (RM.pvClients > 0) {
-    const src = $('#preview');
-    if (!RM.frameCanvas) RM.frameCanvas = document.createElement('canvas');
-    const fc = RM.frameCanvas;
-    const w = 400, h = Math.max(2, Math.round(w * state.comp.h / state.comp.w));
-    if (fc.width !== w || fc.height !== h) { fc.width = w; fc.height = h; }
-    const x = fc.getContext('2d', { alpha: false });
-    try { x.drawImage(src, 0, 0, w, h); window.vjAPI.remoteFrame(fc.toDataURL('image/jpeg', 0.62)); } catch (e) { /* لا شيء */ }
+    // v7: لقطة مقروءة من بطاقة الرسم مباشرة، فلا تنقلب على أي بطاقة
+    const snap = compSnapshot(state.comp.w >= state.comp.h ? 480 : Math.round(480 * state.comp.w / state.comp.h));
+    try { if (snap) window.vjAPI.remoteFrame(snap.toDataURL('image/jpeg', 0.66)); } catch (e) { /* لا شيء */ }
   }
 }
 
@@ -237,7 +233,7 @@ function remoteExec(name, p) {
   const needL = () => { if (!L) throw new Error('no_layer'); return L; };
   switch (name) {
     case 'clip.trigger': { const lay = needL(); const c = lay.clips[p.c]; if (!c) throw new Error('no_clip'); trigger(lay, c); return; }
-    case 'column.trigger': { if (p.c >= COLS) throw new Error('no_clip'); let n = 0; for (const x of state.layers) if (x.clips[p.c]) { trigger(x, x.clips[p.c]); n++; } if (!n) throw new Error('no_clip'); SC.last = p.c; return; }
+    case 'column.trigger': { if (!(p.c >= 0 && p.c < COLS)) throw new Error('no_clip'); if (!triggerColumn(p.c)) throw new Error('no_clip'); SC.last = p.c; return; }
     // المشاهد
     case 'scene.cue': { if (!scUsed().includes(p.c)) throw new Error('no_scene'); SC.cue = p.c; return { cue: p.c }; }
     case 'scene.take': {

@@ -1,8 +1,8 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('vjAPI', {
-  version: 'vj_v6',
+  version: 'vj_v7',
   getDisplays: () => ipcRenderer.invoke('vj:displays'),
   prepareOutput: (frameName, displayId) => ipcRenderer.invoke('vj:prepare-output', frameName, displayId),
   onDisplaysChanged: (cb) => {
@@ -32,5 +32,16 @@ contextBridge.exposeInMainWorld('vjAPI', {
   onRemoteTunnel: (cb) => { ipcRenderer.on('vj:remote-tunnel', (_e, d) => cb(d)); },
   hotspot: (on, ssid, pass) => ipcRenderer.invoke('vj:hotspot', !!on, ssid, pass),
   hotspotSettings: () => ipcRenderer.invoke('vj:hotspot-settings'),
-  tunnel: (on) => ipcRenderer.invoke('vj:tunnel', !!on)
+  tunnel: (on) => ipcRenderer.invoke('vj:tunnel', !!on),
+  // v7: تحويل الفيديو غير المدعوم (الملف الذي اختاره المستخدم فقط)
+  pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch (e) { return ''; } },
+  convert: (id, src) => ipcRenderer.invoke('vj:convert', String(id), String(src || '')),
+  convertAvailable: () => ipcRenderer.invoke('vj:convert-available'),
+  onConvert: (cb) => { ipcRenderer.on('vj:convert-progress', (_e, d) => cb(d)); },
+  // v7: التحديث التلقائي
+  updateStatus: () => ipcRenderer.invoke('vj:update-status'),
+  updateCheck: () => ipcRenderer.invoke('vj:update-check'),
+  updateInstall: () => ipcRenderer.invoke('vj:update-install'),
+  onUpdate: (cb) => { ipcRenderer.on('vj:update', (_e, d) => cb(d)); },
+  appVersion: () => ipcRenderer.invoke('vj:app-version')
 });

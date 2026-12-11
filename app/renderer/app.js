@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v6 — المحرك والواجهة الرئيسية
+/* vj_v7 — المحرك والواجهة الرئيسية
    طبقات غير محدودة + فيديو وصور + قياس المقطع + قائمة تشغيل + انتقالات + ألوان ومؤثرات، على البطاقة الرسومية
    الجديد في v3: مدة كل مقطع والوقت المتبقي، قص البداية والنهاية، معاينة المقطع قبل العرض، ومظاهر ألوان */
 
@@ -23,7 +23,7 @@ const DEFAULTS = {
 const TF_DEFAULT = { fit: 'fit', scale: 1, x: 0, y: 0, rot: 0 };
 const TINT_PRESETS = ['#ff3d7f', '#ff7a1a', '#ffd21a', '#3ddc84', '#3ee0ff', '#3b6bff', '#b06bff', '#ffffff'];
 const QUALITY_CAP = { high: 0, balanced: 1920 * 1080, light: 1280 * 720 };
-const STORE_KEY = 'vj_v6_state';
+const STORE_KEY = 'vj_state';  // v7: مفتاح ثابت حتى تبقى الإعدادات بعد كل تحديث
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -54,6 +54,8 @@ const state = {
   prevPx: { w: 640, h: 360 },
   engine: 'fast',        // fast | legacy (يُطبّق بعد إعادة التشغيل)
   fpsCap: 60,            // 0 = بلا حد
+  colClears: true,       // v7: تشغيل عمود يوقف الطبقات الفارغة فيه
+  numKeys: 'column',     // v7: مفاتيح الأرقام تشغل العمود كاملاً ('layer' = الطبقة المحددة فقط)
   ui: { bh: 330 }        // ارتفاع لوحة الخصائص في الأسفل
 };
 const FPS_CAPS = [30, 50, 60, 120, 0];
@@ -80,6 +82,7 @@ function saveNow() {
       control: (typeof controlSerialize === 'function') ? controlSerialize() : {},
       theme: state.theme, themeV4: true,
       engine: state.engine, fpsCap: state.fpsCap, ui: state.ui,
+      colClears: state.colClears, numKeys: state.numKeys,
       remote: (typeof remoteSerialize === 'function') ? remoteSerialize() : {}
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
@@ -87,7 +90,7 @@ function saveNow() {
 }
 function loadSaved() {
   // إن لم توجد إعدادات v3 نأخذ إعدادات v2 كما هي (دون تعديلها)
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('vj_v5_state') || localStorage.getItem('vj_v4_state') || localStorage.getItem('vj_v3_state') || localStorage.getItem('vj_v2_state') || 'null'); } catch (e) { return null; }
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('vj_v6_state') || localStorage.getItem('vj_v5_state') || localStorage.getItem('vj_v4_state') || localStorage.getItem('vj_v3_state') || localStorage.getItem('vj_v2_state') || 'null'); } catch (e) { return null; }
 }
 
 /* ===================== الطبقات ===================== */
@@ -574,7 +577,9 @@ function syncFeeds(ids) {
 function feedTex(id) { const f = id && id !== 'comp' ? FEEDS.get(id) : null; return f && f.used ? f.tex : compTex; }
 
 let lastNow = 0;
+let renderSeq = 0;
 function renderFrame(now) {
+  renderSeq++;
   const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
   lastNow = now;
   state.blackFade = clamp(state.blackFade + (state.blackout ? -dt * 3 : dt * 3), 0, 1);
@@ -716,17 +721,19 @@ function blitComp() {
   bindQuad();
 }
 /* صورة الشاشة الكاملة كما تظهر الآن (للمحرّر المتقدم وللهاتف) */
-function compImage() { return ENGINE === 'fast' ? prevCanvas : glCanvas; }
+function compImage() { return compSnapshot(960) || (ENGINE === 'fast' ? prevCanvas : glCanvas); }
 
 /* ===================== حلقة العرض ===================== */
 let loopToken = 0, lastFrameAt = 0, lastRenderAt = 0, frames = 0, fpsT = 0, lowFps = 0;
 /* قياس الأداء للمراقبة: الإطارات في الثانية، والإطارات الضائعة (تأخر الرسم عن موعده) */
 const PERF = { fps: 0, dropped: 0, drops: [], prev: 0, frameMs: 1000 / 60 };
+const PACE = { vs: 1000 / 60, n: 1, prev: 0, slow: 0 };  // v7: تزامن مع تحديث الشاشة
 function noteFrame(now) {
   const dt = PERF.prev ? now - PERF.prev : 0;
   PERF.prev = now;
   if (!dt || dt > 1000 || document.hidden) return; // بعد توقف أو تصغير النافذة: ليس إطارًا ضائعًا
-  if (dt < 40) PERF.frameMs = PERF.frameMs * 0.98 + Math.max(4, dt) * 0.02;
+  // v7: الموعد المتوقع = عدد تحديثات الشاشة بين إطارين × مدة التحديث، لا متوسط متقلب
+  PERF.frameMs = Math.max(4, PACE.n * PACE.vs);
   const lost = Math.round(dt / PERF.frameMs) - 1;
   if (lost >= 2) { PERF.dropped += lost; PERF.drops.push([now, lost]); }
 }
@@ -743,10 +750,18 @@ function schedule() {
     if (tok !== loopToken) return;
     const now = performance.now();
     lastFrameAt = now;
-    // حد الإطارات (v6): شاشة 240Hz لا تعني رسم 240 مرة في الثانية
-    const iv = state.fpsCap > 0 ? 1000 / state.fpsCap : 0;
-    if (iv && now - lastRenderAt < iv - 1.5) { schedule(); return; }
-    lastRenderAt = (iv && now - lastRenderAt < iv * 2) ? lastRenderAt + iv : now;
+    // v7: نقيس مدة تحديث الشاشة، ونرسم كل N تحديثات بالضبط (240Hz وحد 60 = كل 4).
+    // الطريقة القديمة (بالوقت) كانت تعطي فواصل غير متساوية = ارتجاف خفيف.
+    if (PACE.prev) {
+      const d = now - PACE.prev;
+      if (d > 2 && d < PACE.vs * 1.45) { PACE.vs = PACE.vs * 0.9 + d * 0.1; PACE.slow = 0; }
+      else if (d >= PACE.vs * 1.45 && d < 45 && ++PACE.slow > 40) { PACE.vs = d; PACE.slow = 0; }
+    }
+    PACE.prev = now;
+    PACE.n = state.fpsCap > 0 ? Math.max(1, Math.round((1000 / PACE.vs) / state.fpsCap)) : 1;
+    // نرسم حين يحين الموعد (N تحديثات). إن كان الجهاز أبطأ من الحد نرسم فورًا، فلا يخسر إطارات أبدًا
+    if (now - lastRenderAt < PACE.n * PACE.vs - PACE.vs * 0.5) { schedule(); return; }
+    lastRenderAt = now;
     noteFrame(now);
     try { renderFrame(now); } catch (e) { console.error(e); }
     countFps(now);
@@ -851,6 +866,7 @@ function enforceTrim(L, clip) {
 function trigger(L, clip) {
   if (!clip) return;
   if (clip.error) { toast(t('cantPlay', { name: clip.name }), true); return; }
+  if (clip.converting) { toast(clip.convTxt || t('convQueued')); return; }
   const m = mediaOf(clip);
   if (m) {
     m.playbackRate = L.params.speed;
@@ -925,7 +941,16 @@ function onClipEnded(clip) {
   if (!clip._ending) { clip._ending = true; advanceLayer(L); }
 }
 function onClipError(clip) {
-  if (clip.error) return;
+  if (clip.error || clip.converting) return;
+  if (clip.type === 'video' && clip.file && !clip.convTried && typeof convertClip === 'function') {
+    clip.convTried = true;
+    const L0 = clip.L;
+    if (L0.pending === clip) L0.pending = null;
+    if (L0.cur === clip) activate(L0, null, true);
+    if (L0.prev === clip) { L0.prev = null; L0.transOn = false; L0.tB.src = null; L0.tB.has = false; }
+    convertClip(clip);
+    return;
+  }
   clip.error = true;
   const L = clip.L;
   toast(t('cantPlay', { name: clip.name }), true);
@@ -983,8 +1008,8 @@ function libEntry(file) {
 function libById(id) { return LIB.list.find((x) => x.id === id) || null; }
 function createClip(file, L, col) {
   const type = mediaType(file);
-  const url = URL.createObjectURL(file);
   const lib = libEntry(file);
+  const url = (typeof convUrlFor === 'function' && convUrlFor(file)) || URL.createObjectURL(file);
   const clip = { uid: state.clipUid++, type, name: file.name || 'clip', url, video: null, audio: null, img: null, thumb: null, error: false, L, col, tf: Object.assign({}, TF_DEFAULT), inT: 0, outT: 0, dur: 0, file, lib: lib.id };
   const onMeta = (m) => {
     clip.dur = isFinite(m.duration) ? m.duration : 0;
@@ -1020,7 +1045,7 @@ function createClip(file, L, col) {
     v.disablePictureInPicture = true;
     v.addEventListener('error', () => onClipError(clip));
     v.addEventListener('ended', () => onClipEnded(clip));
-    v.addEventListener('loadedmetadata', () => onMeta(v));
+    v.addEventListener('loadedmetadata', () => { onMeta(v); if (!v.videoWidth) onClipError(clip); }); // v7: صوت فقط = ترميز صورة غير مدعوم
     v.src = url;
     clip.video = v;
     makeThumb(url).then((data) => {
@@ -1229,6 +1254,7 @@ function renderCell(L, c) {
   if (hasTrim(clip)) cell.classList.add('trimmed');
   cell.appendChild(n); cell.appendChild(pk); cell.appendChild(tm); cell.appendChild(p);
   if (badge) cell.appendChild(badge);
+  if (clip.convTxt) { const cv = document.createElement('span'); cv.className = 'conv'; cv.textContent = clip.convTxt; cell.appendChild(cv); }
   paintCellTime(L, c);
 }
 // شارة المدة في الخلية: المدة الكاملة، أو الوقت المتبقي أثناء العرض
@@ -1541,8 +1567,12 @@ function bindGlobal() {
       if (isLearning() && typeof learnStop === 'function') { learnStop(); return; }
       if (typeof outputsAnyLive === 'function' && outputsAnyLive()) { outputsStopAll(); return; }
     }
-    if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey) {
-      const col = e.key === '0' ? 9 : Number(e.key) - 1;
+    // v7: نقرأ الرقم من مكان المفتاح أيضًا، فيعمل مع Shift ومع لوحة المفاتيح العربية
+    const dm = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || '');
+    const dk = /^[0-9]$/.test(e.key) ? e.key : (dm ? dm[1] : null);
+    if (dk !== null && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const col = dk === '0' ? 9 : Number(dk) - 1;
+      if (state.numKeys !== 'layer' && !e.shiftKey) { triggerColumn(col); return; }
       const L = selL(); const c = L.clips[col];
       if (c) { selectClips([c]); trigger(L, c); }
     }
@@ -1567,6 +1597,7 @@ function relabelAll() {
   if (typeof remoteRelabel === 'function') remoteRelabel();
   $('#gpuInfo').textContent = state.gpuText || '';
   v6Relabel();
+  if (typeof v7Relabel === 'function') v7Relabel();
   sizePreview();
 }
 

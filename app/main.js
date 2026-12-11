@@ -3,6 +3,7 @@ const { app, BrowserWindow, protocol, net, screen, ipcMain, Menu, shell } = requ
 const remote = require('./remote/server');
 const { hotspot } = require('./remote/hotspot');
 const tunnel = require('./remote/tunnel');
+const conv = require('./media/convert');
 const path = require('path');
 const dgram = require('dgram');
 const { pathToFileURL } = require('url');
@@ -101,8 +102,27 @@ function artnetStart(port) {
   });
 }
 
+/* v7: البرنامج المثبّت اسمه الثابت «vj» حتى تبقى إعداداته بعد كل تحديث.
+   في أول تشغيل ننسخ إعدادات vj_v6 أو vj_v5 (إن وُجدت على الجهاز) فلا يبدأ من الصفر. النسخة القديمة لا تُمس. */
+function migrateOld() {
+  try {
+    const ud = app.getPath('userData');
+    if (fs.existsSync(path.join(ud, 'Local Storage'))) return;
+    const base = app.getPath('appData');
+    for (const old of ['vj_v6', 'vj_v5', 'vj_v4']) {
+      const od = path.join(base, old);
+      if (!fs.existsSync(path.join(od, 'Local Storage'))) continue;
+      fs.mkdirSync(ud, { recursive: true });
+      fs.cpSync(path.join(od, 'Local Storage'), path.join(ud, 'Local Storage'), { recursive: true });
+      for (const f of fs.readdirSync(od)) if (/^vj_remote_.*\.json$/.test(f)) fs.copyFileSync(path.join(od, f), path.join(ud, f));
+      return;
+    }
+  } catch (e) { /* نبدأ بإعدادات جديدة */ }
+}
+
 function start() {
   Menu.setApplicationMenu(null);
+  migrateOld();
 
   protocol.handle('vj', (request) => {
     let p = '/index.html';
@@ -111,6 +131,8 @@ function start() {
       p = decodeURIComponent(u.pathname || '/');
     } catch (e) { /* يبقى index.html */ }
     if (p === '/' || p === '') p = '/index.html';
+    // v7: الفيديو المحوّل من مجلد البرنامج فقط (لا وصول لأي ملف آخر)
+    if (p.startsWith('/__media/')) return conv.serve(p.slice(9), request);
     const file = path.normalize(path.join(RENDERER_DIR, p));
     if (!file.startsWith(RENDERER_DIR + path.sep)) {
       return new Response('forbidden', { status: 403 });
@@ -119,6 +141,7 @@ function start() {
   });
 
   ipcMain.handle('vj:displays', () => displayList());
+  ipcMain.handle('vj:app-version', () => app.getVersion());
 
   ipcMain.handle('vj:prepare-output', (_e, frameName, displayId) => {
     const all = screen.getAllDisplays();
@@ -181,6 +204,15 @@ function start() {
   ipcMain.handle('vj:hotspot-settings', () => { shell.openExternal('ms-settings:network-mobilehotspot'); return { ok: true }; });
   ipcMain.handle('vj:tunnel', (_e, on) => (on ? tunnel.tunnelStart((st) => toUi('vj:remote-tunnel', { status: st })) : tunnel.tunnelStop()));
 
+  /* ===== v7: تحويل الفيديو غير المدعوم ===== */
+  conv.C.dir = path.join(app.getPath('userData'), 'converted');
+  conv.C.send = (d) => toUi('vj:convert-progress', d);
+  ipcMain.handle('vj:convert', (_e, id, src) => conv.request(id, src));
+  ipcMain.handle('vj:convert-available', () => conv.hasFfmpeg());
+
+  /* ===== v7: التحديث التلقائي من رابط التحميل نفسه ===== */
+  setupUpdater(toUi);
+
   createMainWindow();
 
   const notify = () => {
@@ -198,7 +230,7 @@ function createMainWindow() {
     minWidth: 1100,
     minHeight: 700,
     show: false,
-    title: 'vj_v6',
+    title: 'vj_v7',
     backgroundColor: '#0a0c11',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.ico'),
@@ -224,7 +256,7 @@ function createMainWindow() {
     if (url !== 'about:blank') return { action: 'deny' };
     const t = outputTargets.get(String(frameName)) || { full: false, bounds: screen.getPrimaryDisplay().workArea };
     const opts = {
-      title: 'vj_v6 — ' + String(frameName || 'output'),
+      title: 'vj_v7 — ' + String(frameName || 'output'),
       backgroundColor: '#000000',
       autoHideMenuBar: true,
       show: true,
@@ -298,5 +330,39 @@ function sysStats() {
   };
 }
 
-app.on('window-all-closed', () => { artnetStop(); tunnel.tunnelStop(); remote.stop(); app.quit(); });
+/* ===================== التحديث التلقائي (v7) =====================
+   يعمل فقط في النسخة المثبّتة بالمثبّت. يبحث عن إصدار أحدث في صفحة التحميل نفسها (GitHub Releases)،
+   ينزّله في الخلفية دون أن يقطع العرض، ثم يُثبّت عند الضغط على «أعد التشغيل الآن» أو عند إغلاق البرنامج.
+   الإعدادات تبقى لأنها محفوظة في مجلد المستخدم وليس مع ملفات البرنامج. */
+let UPD = null;
+function setupUpdater(toUi) {
+  const st = { state: 'off', version: '', pct: 0, current: app.getVersion() };
+  const push = () => toUi('vj:update', Object.assign({}, st));
+  ipcMain.handle('vj:update-status', () => Object.assign({}, st));
+  ipcMain.handle('vj:update-check', () => { if (UPD) UPD.checkForUpdates().catch(() => {}); return Object.assign({}, st); });
+  ipcMain.handle('vj:update-install', () => {
+    if (!UPD || st.state !== 'ready') return { ok: false };
+    setImmediate(() => UPD.quitAndInstall(true, true));
+    return { ok: true };
+  });
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  try {
+    if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return; // النسخة المضغوطة (zip) بلا مثبّت
+    UPD = require('electron-updater').autoUpdater;
+  } catch (e) { UPD = null; return; }
+  UPD.autoDownload = true;
+  UPD.autoInstallOnAppQuit = true;
+  UPD.allowDowngrade = false;
+  st.state = 'idle';
+  UPD.on('checking-for-update', () => { st.state = 'checking'; push(); });
+  UPD.on('update-available', (i) => { st.state = 'downloading'; st.version = (i && i.version) || ''; st.pct = 0; push(); });
+  UPD.on('update-not-available', () => { st.state = 'latest'; push(); });
+  UPD.on('download-progress', (p) => { st.pct = Math.round((p && p.percent) || 0); push(); });
+  UPD.on('update-downloaded', (i) => { st.state = 'ready'; st.version = (i && i.version) || st.version; push(); });
+  UPD.on('error', () => { st.state = 'error'; push(); });
+  setTimeout(() => UPD.checkForUpdates().catch(() => {}), 8000);
+  setInterval(() => { if (st.state !== 'ready' && st.state !== 'downloading') UPD.checkForUpdates().catch(() => {}); }, 2 * 3600 * 1000);
+}
+
+app.on('window-all-closed', () => { conv.cancelAll(); artnetStop(); tunnel.tunnelStop(); remote.stop(); app.quit(); });
 app.on('before-quit', () => { tunnel.tunnelStop(); remote.stop(); });

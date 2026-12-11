@@ -245,8 +245,13 @@ function pickOne(cb) {
 /* ===================== أزرار الأعمدة ===================== */
 function triggerColumn(c) {
   let n = 0;
-  for (const L of state.layers) if (L.clips[c] && !L.clips[c].error) { trigger(L, L.clips[c]); n++; }
+  for (const L of state.layers) if (L.clips[c] && !L.clips[c].error) n++;
   if (!n) { toast(t('colEmpty', { n: c + 1 }), true); return 0; }
+  for (const L of state.layers) {
+    const cl = L.clips[c];
+    if (cl && !cl.error) trigger(L, cl);
+    else if (state.colClears !== false) stopLayer(L);   // v7: مثل Resolume، الطبقة الفارغة في هذا العمود تتوقف
+  }
   paintColbar(c);
   return n;
 }
