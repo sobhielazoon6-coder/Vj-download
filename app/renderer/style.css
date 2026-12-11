@@ -715,3 +715,6 @@ input[data-expr="1"]{font-variant-numeric:tabular-nums}
 #v10Upd .btn{padding:5px 14px}
 /* v10: زر ✕ لإيقاف شاشة */
 .scr .lh-btn.scr-x b{color:#ff6b7f;font-size:12px}
+#capUrl{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text,#eee);font:inherit;outline:none;transition:border-color .2s,box-shadow .2s}
+#capUrl:focus{border-color:var(--accent,#3ee0ff);box-shadow:0 0 0 3px rgba(62,224,255,.15)}
+#capUrl::placeholder{color:rgba(255,255,255,.35)}
