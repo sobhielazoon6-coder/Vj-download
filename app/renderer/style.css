@@ -623,7 +623,7 @@ body.clip-dragging .cell:not(.dragover){opacity:.85}
 .smart-opts .field[hidden]{display:none}
 .smart-opts .num{width:90px}
 #smartList{display:flex;flex-direction:column;gap:6px}
-.smart-row{display:grid;grid-template-columns:minmax(0,1fr) auto 96px 14px 96px;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);border-inline-start:3px solid var(--sc)}
+.smart-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto 96px 14px 96px;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);border-inline-start:3px solid var(--sc)}
 .smart-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .smart-row small{color:var(--muted);font-size:11px}
 .smart-row span{text-align:center;color:var(--muted)}
@@ -676,3 +676,42 @@ input[data-expr="1"]{font-variant-numeric:tabular-nums}
 /* v9: معاينة المقطع في تبويب المقطع لا تنضغط أبدًا (كانت تصير خطًا رفيعًا في الشاشات الصغيرة) */
 #cpGrp #cpWrap{flex:0 0 auto;min-height:118px}
 .master-sl.v9sl>span{overflow:visible;min-width:auto}
+
+/* v10: التوزيع الذكي */
+#smartFit{display:flex;gap:6px;flex-wrap:wrap}
+#smartFit button{flex:1 1 200px;white-space:normal;line-height:1.4;padding:7px 10px}
+#smartPrev{width:100%;height:150px;display:block;border-radius:10px;background:rgba(0,0,0,.35)}
+.smart-mv{display:inline-flex;flex-direction:column;gap:2px}
+.smart-mv .btn.tiny{padding:0 6px;min-height:0;height:17px;line-height:15px;font-size:9px}
+
+/* v10: الجذب من المتصفح */
+#capDlg{position:fixed;inset:0;z-index:60;background:rgba(5,7,11,.66);backdrop-filter:blur(4px);display:grid;place-items:center;animation:appear .2s ease forwards}
+#capDlg[hidden]{display:none}
+.cap-card{width:min(760px,94vw);max-height:90vh;overflow:auto;background:var(--modal);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.cap-card h3{font-size:16px}
+.cap-card .note{font-size:12.5px;line-height:1.7;color:var(--muted)}
+.cap-card .cap-drm{color:#ffcf7a}
+.cap-where{font-size:12.5px;color:var(--accent,#3ee0ff)}
+.cap-bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#capGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;max-height:330px;overflow:auto;padding:2px}
+.cap-src{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);color:inherit;cursor:pointer;text-align:start;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.cap-src:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.25)}
+.cap-src.on{border-color:var(--accent,#3ee0ff);box-shadow:0 0 0 2px rgba(62,224,255,.25)}
+.cap-th{aspect-ratio:16/9;border-radius:7px;background:#000 center/contain no-repeat;display:grid;place-items:center;font-size:26px;color:var(--muted)}
+.cap-src span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap-web{display:flex;gap:8px}
+.cap-web input{flex:1;min-width:0}
+.cap-aud{display:flex;align-items:center;gap:8px;font-weight:600}
+.cell.live-cap{box-shadow:inset 0 0 0 2px #ff4d6d}
+.cell .liveb{position:absolute;top:5px;inset-inline-end:6px;font-size:9.5px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:6px;background:#ff4d6d;color:#fff;animation:v10pulse 1.6s ease-in-out infinite}
+@keyframes v10pulse{50%{opacity:.55}}
+.cap-ic{font-size:14px}
+/* v10: شريط التحديث */
+#v10Upd{display:flex;align-items:center;gap:12px;padding:7px 18px;background:linear-gradient(90deg,rgba(62,224,255,.14),rgba(124,255,107,.10));border-bottom:1px solid var(--line);font-size:13px;animation:appear .3s ease forwards}
+#v10Upd[hidden]{display:none}
+#v10Upd #v10UpdTxt{flex:1}
+#v10Upd .v10u-dot{width:9px;height:9px;border-radius:50%;background:#3ee0ff;box-shadow:0 0 10px #3ee0ff;animation:v10pulse 1.6s ease-in-out infinite}
+#v10Upd.ready .v10u-dot{background:#7cff6b;box-shadow:0 0 10px #7cff6b}
+#v10Upd .btn{padding:5px 14px}
+/* v10: زر ✕ لإيقاف شاشة */
+.scr .lh-btn.scr-x b{color:#ff6b7f;font-size:12px}

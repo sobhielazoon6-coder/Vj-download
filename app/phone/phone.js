@@ -883,6 +883,72 @@ function bindTop() {
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', wake);
 }
+
+/* ===================== vj_v10: إشعار التحديث (برنامج الكمبيوتر وتطبيق الهاتف) ===================== */
+Object.assign(I18N.ar, {
+  updPc: 'يوجد تحديث لبرنامج الكمبيوتر: {v}', updPcDl: 'الكمبيوتر يتنزّل تحديث {v}… {pct}%', updPcBtn: 'حدّث الكمبيوتر',
+  cfUpdate: 'تثبيت التحديث {v} الآن؟ سيُعاد تشغيل البرنامج على الكمبيوتر ويتوقف العرض لثوانٍ، ثم يعود المشروع كما كان.',
+  updApk: 'نسخة أحدث من تطبيق الهاتف: {v}', updApkBtn: 'تحديث التطبيق',
+  updApkOld: 'لتحديث التطبيق هذه المرة: حمّل vj_remote.apk من صفحة تحميل vj وثبّته. بعدها يتحدث التطبيق من هذا الزر.', updSent: 'أُرسل أمر التحديث. سيعود الاتصال بعد إعادة التشغيل.'
+});
+Object.assign(I18N.en, {
+  updPc: 'A computer update is available: {v}', updPcDl: 'The computer is downloading update {v}… {pct}%', updPcBtn: 'Update computer',
+  cfUpdate: 'Install update {v} now? The app restarts on the computer and the show stops for a few seconds, then the project comes back as it was.',
+  updApk: 'A newer phone app is available: {v}', updApkBtn: 'Update app',
+  updApkOld: 'To update the app this time, download vj_remote.apk from the vj download page and install it. After that the app updates from this button.', updSent: 'Update sent. The connection returns after the restart.'
+});
+const V10P = { apk: null, apkChecked: false };
+function v10VerNewer(a, b) {
+  const x = String(a || '').replace(/^v/, '').split('.').map(Number), y = String(b || '').replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; }
+  return false;
+}
+function v10ApkCheck() {
+  if (V10P.apkChecked || !window.VJ || typeof window.VJ.version !== 'function') return;
+  V10P.apkChecked = true;
+  let mine = ''; try { mine = window.VJ.version(); } catch (e) { mine = ''; }
+  if (!mine) return;
+  fetch('https://api.github.com/repos/sobhielazoon6-coder/Vi/releases/latest', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (j && j.tag_name && v10VerNewer(j.tag_name, mine)) { V10P.apk = String(j.tag_name).replace(/^v/, ''); v10PaintUpd(); } })
+    .catch(() => { /* بلا إنترنت: لا شيء */ });
+}
+function v10PaintUpd() {
+  let b = $('#v10Upd');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'v10Upd'; b.hidden = true;
+    b.innerHTML = '<div class="v10u-row" id="v10UpdPc" hidden><span class="v10u-dot"></span><span class="v10u-t"></span><button class="pill" id="v10UpdPcBtn"></button></div>' +
+      '<div class="v10u-row" id="v10UpdApk" hidden><span class="v10u-dot apk"></span><span class="v10u-t"></span><button class="pill" id="v10UpdApkBtn"></button></div>';
+    const lb = $('#lockBar'); lb.parentNode.insertBefore(b, lb.nextSibling);
+    $('#v10UpdPcBtn').addEventListener('click', async () => {
+      const u = (S.st && S.st.upd) || {};
+      const r = await send('app.update', {}, { label: u.v });
+      if (r !== undefined) toast(t('updSent'));
+    });
+    $('#v10UpdApkBtn').addEventListener('click', () => {
+      if (window.VJ && typeof window.VJ.updateApk === 'function') { try { window.VJ.updateApk(); } catch (e) { toast(t('updApkOld')); } }
+      else toast(t('updApkOld'));
+    });
+  }
+  const u = (S.st && S.st.upd) || {};
+  const pcShow = (u.state === 'ready' && S.allowed.has('app.update')) || u.state === 'downloading';
+  const pc = $('#v10UpdPc');
+  pc.hidden = !pcShow;
+  if (pcShow) {
+    $('.v10u-t', pc).textContent = u.state === 'ready' ? t('updPc', { v: u.v }) : t('updPcDl', { v: u.v, pct: u.pct | 0 });
+    const bt = $('#v10UpdPcBtn'); bt.hidden = u.state !== 'ready'; bt.textContent = t('updPcBtn');
+  }
+  const ap = $('#v10UpdApk');
+  ap.hidden = !V10P.apk;
+  if (V10P.apk) { $('.v10u-t', ap).textContent = t('updApk', { v: V10P.apk }); $('#v10UpdApkBtn').textContent = t('updApkBtn'); }
+  b.hidden = pc.hidden && ap.hidden;
+}
+(function v10PhoneHooks() {
+  const baseRender = render;
+  render = function () { baseRender(); v10PaintUpd(); v10ApkCheck(); };
+  const baseMsg = dangerMsg;
+  dangerMsg = function (cmd, p, label) { return cmd === 'app.update' ? t('cfUpdate', { v: label || '' }) : baseMsg(cmd, p, label); };
+})();
 (function boot() {
   bindKeypad(); bindTop(); applyLang(); showTab(S.tab);
   // رابط رمز QR: http://IP:PORT/#pair=123456 — الرمز بعد # فلا يُرسل في أي طلب شبكة

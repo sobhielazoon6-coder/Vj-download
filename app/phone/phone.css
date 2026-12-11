@@ -288,3 +288,13 @@ body.locked-out #app .tab button:not(#tabs button):not(.chip button){opacity:.45
 .sl.phx .phn button:active{transform:scale(.9);background:var(--acc);color:#000}
 .sl.phx .phn .r{font-size:17px;color:var(--muted)}
 .sl.phx.chg .phn .r{color:var(--acc);border-color:var(--acc)}
+
+/* v10: إشعار التحديث */
+#v10Upd{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;animation:rise .25s ease}
+#v10Upd[hidden]{display:none}
+.v10u-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;background:rgba(62,224,255,.08);border:1px solid rgba(62,224,255,.35);font-size:13px}
+.v10u-row[hidden]{display:none}
+.v10u-row .v10u-t{flex:1}
+.v10u-dot{width:9px;height:9px;border-radius:50%;background:#3ee0ff;box-shadow:0 0 10px #3ee0ff;flex:none;animation:v10pulse 1.6s ease-in-out infinite}
+.v10u-dot.apk{background:#7cff6b;box-shadow:0 0 10px #7cff6b}
+@keyframes v10pulse{50%{opacity:.5}}

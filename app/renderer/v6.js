@@ -331,7 +331,7 @@ function paintScreens() {
       btns.appendChild(b);
       return b;
     };
-    if (live) mk('scr-stop', t('scrStop'), '<i class="sq"></i>', false, () => outputStopOne(o));
+    if (live) mk('scr-stop scr-x', t('scrStop'), '<b>✕</b>', false, () => outputStopOne(o)); // v10: زر ✕ واضح لإيقاف هذه الشاشة وحدها
     else mk('scr-start', t('scrStart'), '<i class="tri"></i>', false, () => outputStartOne(o));
     mk('scr-test', t('scrTest'), '<b>T</b>', o.view === 'test', () => { outputSetView(o, o.view === 'test' ? 'normal' : 'test'); paintScreens(); });
     mk('scr-black', t('scrBlack'), '<b>B</b>', o.view === 'black', () => { outputSetView(o, o.view === 'black' ? 'normal' : 'black'); paintScreens(); });

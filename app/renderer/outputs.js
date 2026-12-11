@@ -489,7 +489,10 @@ async function openOutputWin(o) {
     if (rt.full) return;
     if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {}); else doc.documentElement.requestFullscreen().catch(() => {});
   });
-  if (!rt.br && !setupOutGL(rt)) rt.ctx2d = canvas.getContext('2d', { alpha: false });
+  // v10: المحرك المتوافق لم يعد يرفع الصورة الكاملة إلى كل نافذة (كان ذلك يجمّد الشاشات أو يبطئها إلى إطار في الثانية).
+  // الآن ترسم كل شاشة في السياق الرئيسي بحجمها، ثم تُنسخ إلى نافذتها مباشرة.
+  if (ENGINE !== 'fast' && !rt.br) { try { rt.c2 = canvas.getContext('2d', { alpha: false, desynchronized: true }); } catch (e) { rt.c2 = null; } }
+  if (!rt.br && !rt.c2 && !setupOutGL(rt)) rt.ctx2d = canvas.getContext('2d', { alpha: false });
   return true;
 }
 function closeOutputWin(o) {
@@ -501,7 +504,7 @@ function closeOutputWin(o) {
 
 function renderOutput(o) {
   const rt = o.rt;
-  if (!rt || rt.win.closed || rt.br) return;
+  if (!rt || rt.win.closed || rt.br || rt.c2) return;
   const W = rt.canvas.width, H = rt.canvas.height;
   if (rt.gl) {
     const g = rt.gl;
@@ -602,7 +605,35 @@ function outputSetView(o, v) { o.view = v === 'test' || v === 'black' ? v : 'nor
 /* المحرك المتوافق فقط: كل نافذة ترسم بنفسها من الصورة الكاملة */
 function outputsRender() {
   for (const o of OUT.list) if (o.rt) renderOutput(o);
+  outputsPresentLegacy();
   if (!$('#aoModal').hidden) aoDraw();
+}
+/* v10: المحرك المتوافق. كل شاشة تُرسم في زاوية لوحة الرسم الرئيسية بحجمها ثم تُنسخ إلى نافذتها.
+   يُستدعى بعد نسخ المعاينة، فلا يتأثر ما يظهر في المعاينة. */
+function outputsPresentLegacy() {
+  if (!gl || gl.isContextLost() || ENGINE === 'fast') return;
+  const live = OUT.list.filter((o) => o.rt && o.rt.c2 && o.rt.win && !o.rt.win.closed);
+  if (!live.length) return;
+  const CW = glCanvas.width, CH = glCanvas.height;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  for (const o of live) {
+    const rt = o.rt, cv = rt.canvas;
+    if (cv.width !== rt.pw || cv.height !== rt.ph) { cv.width = rt.pw; cv.height = rt.ph; }
+    const k = Math.min(1, CW / rt.pw, CH / rt.ph);
+    const rw = Math.max(2, Math.floor(rt.pw * k)), rh = Math.max(2, Math.floor(rt.ph * k));
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, CH - rh, rw, rh);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, CH - rh, rw, rh);
+    gl.disable(gl.BLEND);
+    drawOutputContent(o, rw, rh);
+    try { rt.c2.drawImage(glCanvas, 0, 0, rw, rh, 0, 0, cv.width, cv.height); } catch (e) { /* النافذة أُغلقت */ }
+    rt.frames = (rt.frames || 0) + 1;
+  }
+  gl.viewport(0, 0, CW, CH);
+  bindQuad();
 }
 function outputsTimingWindow() {
   for (const o of OUT.list) if (o.rt && o.rt.win && !o.rt.win.closed) return o.rt.win;
@@ -1023,6 +1054,23 @@ function bindAoCanvas() {
         aoDrag = { si, corner: -1, start: fromView(p[0], p[1]), orig: JSON.parse(JSON.stringify(s)) };
         aoCanvas.setPointerCapture(e.pointerId);
         return;
+      }
+    }
+    // v10: الضغط على جزء شاشة أخرى في الصورة يختار تلك الشاشة مباشرة (بلا رجوع إلى القائمة في الأعلى)
+    if (OUT.mode === 'input') {
+      for (let oi = 0; oi < OUT.list.length; oi++) {
+        const q = OUT.list[oi];
+        if (q === o) continue;
+        const si = q.slices.findIndex((s) => !s.mask && pointInPoly(p, srcCorners(s).map(toView)));
+        if (si >= 0) {
+          OUT.sel = oi; OUT.selSlice = si;
+          aoBuild();
+          const q2 = selOut(), s2 = q2.slices[si];
+          aoDrag = { si, corner: -1, start: fromView(p[0], p[1]), orig: JSON.parse(JSON.stringify(s2)) };
+          aoCanvas.setPointerCapture(e.pointerId);
+          if (typeof toast === 'function') toast(t('aoPicked', { name: dispName(q.name) }));
+          return;
+        }
       }
     }
   });

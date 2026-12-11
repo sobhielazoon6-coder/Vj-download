@@ -5,6 +5,7 @@ const { hotspot } = require('./remote/hotspot');
 const tunnel = require('./remote/tunnel');
 const conv = require('./media/convert');
 const project = require('./media/project'); // v9: حفظ المشروع وملفات المستخدم
+const capture = require('./media/capture'); // v10: جذب فيديو وصوت من نافذة أو موقع
 const path = require('path');
 const dgram = require('dgram');
 const { pathToFileURL } = require('url');
@@ -224,6 +225,7 @@ function start() {
   setupUpdater(toUi);
 
   createMainWindow();
+  capture.setup(() => mainWin);
 
   const notify = () => {
     if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('vj:displays-changed');
@@ -240,7 +242,7 @@ function createMainWindow() {
     minWidth: 1100,
     minHeight: 700,
     show: false,
-    title: 'vj_v9',
+    title: 'vj_v10',
     backgroundColor: '#0a0c11',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.ico'),
@@ -266,7 +268,7 @@ function createMainWindow() {
     if (url !== 'about:blank') return { action: 'deny' };
     const t = outputTargets.get(String(frameName)) || { full: false, bounds: screen.getPrimaryDisplay().workArea };
     const opts = {
-      title: 'vj_v9 — ' + String(frameName || 'output'),
+      title: 'vj_v10 — ' + String(frameName || 'output'),
       backgroundColor: '#000000',
       autoHideMenuBar: true,
       show: true,
@@ -303,6 +305,7 @@ function createMainWindow() {
 
   mainWin.on('closed', () => {
     mainWin = null;
+    try { capture.closeAll(); } catch (e) { /* لا شيء */ }
     app.quit();
   });
 
@@ -374,8 +377,8 @@ function setupUpdater(toUi) {
   UPD.on('update-downloaded', (i) => { st.state = 'ready'; st.version = (i && i.version) || st.version; push(); });
   UPD.on('error', () => { st.state = 'error'; push(); });
   setTimeout(() => UPD.checkForUpdates().catch(() => {}), 8000);
-  setInterval(() => { if (st.state !== 'ready' && st.state !== 'downloading') UPD.checkForUpdates().catch(() => {}); }, 2 * 3600 * 1000);
+  setInterval(() => { if (st.state !== 'ready' && st.state !== 'downloading') UPD.checkForUpdates().catch(() => {}); }, 30 * 60 * 1000); // v10: كل نصف ساعة
 }
 
-app.on('window-all-closed', () => { conv.cancelAll(); artnetStop(); tunnel.tunnelStop(); remote.stop(); app.quit(); });
+app.on('window-all-closed', () => { capture.closeAll(); conv.cancelAll(); artnetStop(); tunnel.tunnelStop(); remote.stop(); app.quit(); });
 app.on('before-quit', () => { tunnel.tunnelStop(); remote.stop(); });

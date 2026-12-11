@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('vjAPI', {
-  version: 'vj_v9',
+  version: 'vj_v10',
   getDisplays: () => ipcRenderer.invoke('vj:displays'),
   prepareOutput: (frameName, displayId) => ipcRenderer.invoke('vj:prepare-output', frameName, displayId),
   onDisplaysChanged: (cb) => {
@@ -49,5 +49,13 @@ contextBridge.exposeInMainWorld('vjAPI', {
   projectSave: (text) => ipcRenderer.send('vj:project-save', String(text || '')),
   projectSaveSync: (text) => { try { return ipcRenderer.sendSync('vj:project-save-sync', String(text || '')); } catch (e) { return false; } },
   mediaAllow: (p) => { try { return ipcRenderer.sendSync('vj:media-allow', String(p || '')); } catch (e) { return ''; } },
-  convertedExists: (name) => ipcRenderer.invoke('vj:converted-exists', String(name || ''))
+  convertedExists: (name) => ipcRenderer.invoke('vj:converted-exists', String(name || '')),
+  // v10: جذب فيديو وصوت من نافذة أو من موقع يُفتح داخل البرنامج
+  capSources: () => ipcRenderer.invoke('vj:cap-sources'),
+  capPick: (id, audio) => ipcRenderer.invoke('vj:cap-pick', String(id || ''), !!audio),
+  webOpen: (url) => ipcRenderer.invoke('vj:web-open', String(url || '')),
+  webClose: (id) => ipcRenderer.invoke('vj:web-close', Number(id)),
+  webShow: (id) => ipcRenderer.invoke('vj:web-show', Number(id)),
+  onWebClosed: (cb) => { ipcRenderer.on('vj:web-closed', (_e, id) => cb(id)); },
+  updateInstallNow: () => ipcRenderer.invoke('vj:update-install')
 });

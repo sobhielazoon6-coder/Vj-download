@@ -50,6 +50,8 @@ const COMMANDS = {
   'output.start':   { role: 'operator', check: (p) => isStr(p.id, 40) },
   'output.stop':    { role: 'operator', danger: true, check: (p) => isStr(p.id, 40) },
   'output.mode':    { role: 'operator', check: (p) => isStr(p.id, 40) && ['normal', 'test', 'black'].includes(p.mode), dangerIf: (p) => p.mode !== 'normal' },
+  // v10: تثبيت التحديث الجاهز على الكمبيوتر (يُعاد تشغيل البرنامج)، للمالك وبعد تأكيد
+  'app.update':     { role: 'owner', danger: true, check: () => true },
   // قفل الأوامر: جهاز واحد يتحكم والباقون يشاهدون (المالك يستطيع دائمًا)
   'control.lock':   { role: 'operator', local: true, check: (p) => isBool(p.on) },
   // إدارة الأجهزة (للمالك فقط)

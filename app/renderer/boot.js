@@ -61,6 +61,7 @@ async function boot() {
   v7Init(saved);
   if (typeof v8Init === 'function') v8Init(saved);
   if (typeof v9Init === 'function') await v9Init(saved);  // v9: يعيد المشروع كما كان
+  if (typeof v10Init === 'function') v10Init(saved);       // v10: الجذب من المتصفح وإشعار التحديث
   setMaster(state.master);
   setMasterVol(state.masterVol);
   paintBlackout();

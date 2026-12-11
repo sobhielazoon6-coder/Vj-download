@@ -15,7 +15,7 @@ i18nAdd({
     sideResize: 'اسحب لتكبير المعاينة أو تصغيرها. نقرتان تعيدان الحجم.',
     smartLayout: 'التوزيع الذكي', aoPrevTitle: 'معاينة الشاشة المختارة',
     smartNote: 'اكتب حجم كل شاشة بالبكسل (يمكنك كتابة 7720/3)، واختر الترتيب. يحسب البرنامج الدقة الكلية وجزء كل شاشة ودمج الحواف. أجزاء الشاشات الحالية تُستبدل، ويمكنك التراجع.',
-    arrH: 'أفقي', arrV: 'عمودي', arrGrid: 'شبكة', gridCols: 'عدد الأعمدة', overlapPx: 'تداخل للدمج (بكسل)',
+    arrH: 'أفقي', arrV: 'عمودي', fitMatch: 'توحيد الارتفاع (كل شاشة تأخذ الصورة كاملة الارتفاع)', fitPx: 'بالبكسل كما هي', smartUp: 'تقديم الشاشة', smartDown: 'تأخير الشاشة', smartOrderNote: 'الترتيب من الأعلى إلى الأسفل = من اليسار إلى اليمين في الصورة. غيّره بالأسهم.', arrGrid: 'شبكة', gridCols: 'عدد الأعمدة', overlapPx: 'تداخل للدمج (بكسل)',
     totalRes: 'الدقة الكلية:', apply: 'تطبيق', smartDone: 'وُزّعت {n} شاشات. الدقة الكلية {w}×{h}.', smartBad: 'حجم شاشة غير صالح: {name}',
     undo: 'تراجع', undone: 'تم التراجع.',
     addCol: 'إضافة عمود', add10Cols: 'إضافة 10 أعمدة', trimCols: 'حذف الأعمدة الفارغة من النهاية',
@@ -37,7 +37,7 @@ i18nAdd({
     sideResize: 'Drag to resize the previews. Double-click to reset.',
     smartLayout: 'Smart layout', aoPrevTitle: 'Selected screen preview',
     smartNote: 'Enter each screen size in pixels (you can type 7720/3) and pick an arrangement. The app works out the total resolution, each screen\'s part and edge blending. Current slices are replaced; you can undo.',
-    arrH: 'Horizontal', arrV: 'Vertical', arrGrid: 'Grid', gridCols: 'Columns', overlapPx: 'Blend overlap (px)',
+    arrH: 'Horizontal', arrV: 'Vertical', fitMatch: 'Match heights (every screen gets the full image height)', fitPx: 'Exact pixels', smartUp: 'Move screen earlier', smartDown: 'Move screen later', smartOrderNote: 'Top to bottom here = left to right in the image. Change it with the arrows.', arrGrid: 'Grid', gridCols: 'Columns', overlapPx: 'Blend overlap (px)',
     totalRes: 'Total resolution:', apply: 'Apply', smartDone: '{n} screens laid out. Total resolution {w}×{h}.', smartBad: 'Invalid screen size: {name}',
     undo: 'Undo', undone: 'Undone.',
     addCol: 'Add a column', add10Cols: 'Add 10 columns', trimCols: 'Remove empty columns at the end',
@@ -321,7 +321,7 @@ function showInfo(title, body, canSave) {
 function diagReport() {
   const L = [];
   const mark = (ok, txt) => L.push((ok === true ? t('dOk') : ok === false ? t('dBad') : t('dWarn')) + '  ' + txt);
-  L.push('vj_v9 · ' + (V8.ver || '') + ' · ' + new Date().toLocaleString());
+  L.push('vj_v10 · ' + (V8.ver || '') + ' · ' + new Date().toLocaleString());
   L.push(state.gpuText || '');
   L.push('');
   const glOk = !!(gl && !gl.isContextLost());
@@ -495,78 +495,132 @@ function v8AfterPresent() {
 }
 
 /* ===================== 8) التوزيع الذكي ===================== */
+/* v10: ترتيب الشاشات قابل للتغيير (أسهم)، وتوحيد الارتفاع: شاشة 4K بجانب شاشة HD تأخذ كل منهما
+   الارتفاع الكامل للصورة بدل أن تأخذ HD نصفها العلوي فقط. ومعاينة صغيرة لمكان كل شاشة. */
 function smartCompute(sizes, sm) {
   const n = sizes.length, ov = Math.max(0, Math.round(sm.overlap || 0));
-  const pos = [];
-  if (sm.arr === 'v') {
-    let y = 0; const w = Math.max(...sizes.map((s) => s.w));
-    sizes.forEach((s, i) => { pos.push({ x: 0, y, w: s.w, h: s.h, l: false, r: false, t: i > 0, b: i < n - 1 }); y += s.h - ov; });
-    return { w, h: y + ov, pos };
+  const match = sm.fit !== 'px';
+  let sz = sizes.map((s) => ({ w: s.w, h: s.h }));
+  if (match && n) {
+    if (sm.arr === 'v') { const W = Math.max(...sz.map((s) => s.w)); sz = sz.map((s) => ({ w: W, h: Math.round(s.h * W / s.w) })); }
+    else { const H = Math.max(...sz.map((s) => s.h)); sz = sz.map((s) => ({ w: Math.round(s.w * H / s.h), h: H })); }
   }
-  if (sm.arr === 'grid') {
+  const pos = [];
+  let res;
+  if (sm.arr === 'v') {
+    let y = 0; const w = Math.max(...sz.map((s) => s.w));
+    sz.forEach((s, i) => { pos.push({ x: Math.round((w - s.w) / 2), y, w: s.w, h: s.h, l: false, r: false, t: i > 0, b: i < n - 1 }); y += s.h - ov; });
+    res = { w, h: y + ov, pos };
+  } else if (sm.arr === 'grid') {
     const cols = clamp(Math.round(sm.cols) || 2, 1, n), rows = Math.ceil(n / cols);
     const cw = [], rh = [];
-    sizes.forEach((s, i) => { const c = i % cols, r = Math.floor(i / cols); cw[c] = Math.max(cw[c] || 0, s.w); rh[r] = Math.max(rh[r] || 0, s.h); });
+    sz.forEach((s, i) => { const c = i % cols, r = Math.floor(i / cols); cw[c] = Math.max(cw[c] || 0, s.w); rh[r] = Math.max(rh[r] || 0, s.h); });
     const cx = [0], ry = [0];
     for (let c = 1; c < cols; c++) cx[c] = cx[c - 1] + cw[c - 1] - ov;
     for (let r = 1; r < rows; r++) ry[r] = ry[r - 1] + rh[r - 1] - ov;
-    sizes.forEach((s, i) => {
+    sz.forEach((s, i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      pos.push({ x: cx[c], y: ry[r], w: s.w, h: s.h, l: c > 0, r: c < cols - 1 && i + 1 < n, t: r > 0, b: r < rows - 1 && i + cols < n });
+      pos.push({ x: cx[c] + Math.round((cw[c] - s.w) / 2), y: ry[r] + Math.round((rh[r] - s.h) / 2), w: s.w, h: s.h, l: c > 0, r: c < cols - 1 && i + 1 < n, t: r > 0, b: r < rows - 1 && i + cols < n });
     });
-    return { w: cx[cols - 1] + cw[cols - 1], h: ry[rows - 1] + rh[rows - 1], pos };
+    res = { w: cx[cols - 1] + cw[cols - 1], h: ry[rows - 1] + rh[rows - 1], pos };
+  } else {
+    let x = 0; const h = Math.max(...sz.map((s) => s.h));
+    sz.forEach((s, i) => { pos.push({ x, y: Math.round((h - s.h) / 2), w: s.w, h: s.h, l: i > 0, r: i < n - 1, t: false, b: false }); x += s.w - ov; });
+    res = { w: x + ov, h, pos };
   }
-  let x = 0; const h = Math.max(...sizes.map((s) => s.h));
-  sizes.forEach((s, i) => { pos.push({ x, y: 0, w: s.w, h: s.h, l: i > 0, r: i < n - 1, t: false, b: false }); x += s.w - ov; });
-  return { w: x + ov, h, pos };
+  // الدقة الكلية لا تتجاوز 8192 في أي اتجاه (أخف على كرت الشاشة)، مع الحفاظ على النسب
+  const k = Math.min(1, 8192 / res.w, 8192 / res.h);
+  if (match && k < 1) {
+    res.w = Math.round(res.w * k); res.h = Math.round(res.h * k);
+    for (const p of res.pos) { p.x = Math.round(p.x * k); p.y = Math.round(p.y * k); p.w = Math.round(p.w * k); p.h = Math.round(p.h * k); }
+    res.ov = Math.round(ov * k);
+  } else res.ov = ov;
+  return res;
+}
+/* ترتيب الشاشات في التوزيع: قائمة معرّفات، وما ليس فيها يُضاف في آخرها */
+function smartOrder(sm) {
+  const ids = (sm && Array.isArray(sm.order) ? sm.order : []).filter((id) => OUT.list.some((o) => o.id === id));
+  for (const o of OUT.list) if (!ids.includes(o.id)) ids.push(o.id);
+  return ids.map((id) => OUT.list.find((o) => o.id === id));
 }
 function smartTotal() {
   if (!OUT.smart || !OUT.list.length) return null;
-  const r = smartCompute(OUT.list.map(outPixelSize), OUT.smart);
+  const r = smartCompute(smartOrder(OUT.smart).map(outPixelSize), OUT.smart);
   return { w: r.w, h: r.h };
 }
-const SMART = { arr: 'h' };
+const SMART = { arr: 'h', fit: 'match' };
 function smartOpen() {
-  const sm = OUT.smart || { arr: 'h', cols: 2, overlap: 0 };
-  SMART.arr = sm.arr;
+  const sm = OUT.smart || { arr: 'h', cols: 2, overlap: 0, fit: 'match' };
+  SMART.arr = sm.arr; SMART.fit = sm.fit === 'px' ? 'px' : 'match';
   $('#smartCols').value = sm.cols;
   $('#smartOverlap').value = sm.overlap;
   const list = $('#smartList'); list.innerHTML = '';
-  OUT.list.forEach((o, i) => {
+  smartOrder(sm).forEach((o) => {
+    const i = OUT.list.indexOf(o);
     const p = outPixelSize(o);
     const row = document.createElement('div'); row.className = 'smart-row';
+    row.dataset.id = o.id;
     row.style.setProperty('--sc', SCR_COLORS[i % SCR_COLORS.length]);
     const nm = document.createElement('b'); nm.textContent = dispName(o.name);
     const d = findDisplay(o);
     const sub = document.createElement('small'); sub.textContent = d ? t('displayN', { n: d.index }) : t('testWindow');
     const mk = (v, k) => { const inp = document.createElement('input'); inp.className = 'num'; inp.type = 'text'; inp.inputMode = 'decimal'; inp.dir = 'ltr'; inp.dataset.expr = '1'; inp.dataset.k = k; inp.value = v; inp.addEventListener('input', smartPaint); return inp; };
     const x = document.createElement('span'); x.textContent = '×';
-    row.append(nm, sub, mk(p.w, 'w'), x, mk(p.h, 'h'));
+    const mv = document.createElement('span'); mv.className = 'smart-mv';
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'btn tiny'; up.textContent = '▲'; up.title = t('smartUp');
+    const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'btn tiny'; dn.textContent = '▼'; dn.title = t('smartDown');
+    up.addEventListener('click', () => { const pr = row.previousElementSibling; if (pr) { list.insertBefore(row, pr); smartPaint(); } });
+    dn.addEventListener('click', () => { const nx = row.nextElementSibling; if (nx) { list.insertBefore(nx, row); smartPaint(); } });
+    mv.append(up, dn);
+    row.append(mv, nm, sub, mk(p.w, 'w'), x, mk(p.h, 'h'));
     list.appendChild(row);
   });
   smartPaint();
   $('#smartBox').hidden = false;
 }
 function smartRead() {
-  const sizes = [];
+  const sizes = [], outs = [];
   let bad = null;
-  $$('#smartList .smart-row').forEach((row, i) => {
+  $$('#smartList .smart-row').forEach((row) => {
+    const o = OUT.list.find((q) => q.id === row.dataset.id);
     const w = Math.round(evalExpr($('[data-k="w"]', row).value)), h = Math.round(evalExpr($('[data-k="h"]', row).value));
     const ok = w >= 16 && w <= 16384 && h >= 16 && h <= 16384;
     row.classList.toggle('bad', !ok);
-    if (!ok && !bad) bad = OUT.list[i];
+    if (!ok && !bad) bad = o;
     sizes.push({ w: ok ? w : 1920, h: ok ? h : 1080 });
+    outs.push(o);
   });
   const cols = clamp(Math.round(evalExpr($('#smartCols').value)) || 2, 1, 16);
   const overlap = clamp(Math.round(evalExpr($('#smartOverlap').value)) || 0, 0, 4000);
-  return { sizes, bad, sm: { arr: SMART.arr, cols, overlap } };
+  return { sizes, outs, bad, sm: { arr: SMART.arr, cols, overlap, fit: SMART.fit, order: outs.map((o) => o.id) } };
 }
 function smartPaint() {
   for (const b of $$('#smartArr button')) b.classList.toggle('on', b.dataset.v === SMART.arr);
+  for (const b of $$('#smartFit button')) b.classList.toggle('on', b.dataset.v === SMART.fit);
   $('#smartColsF').hidden = SMART.arr !== 'grid';
   const r = smartRead();
   const c = smartCompute(r.sizes, r.sm);
   $('#smartTotal').textContent = c.w + ' × ' + c.h;
+  // معاينة صغيرة: مكان كل شاشة داخل الصورة الكاملة
+  const cv = $('#smartPrev');
+  if (cv) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 560, H = cv.clientHeight || 140;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    const k = Math.min((W - 8) / c.w, (H - 8) / c.h), ox = (W - c.w * k) / 2, oy = (H - c.h * k) / 2;
+    x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(ox, oy, c.w * k, c.h * k);
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.strokeRect(ox + .5, oy + .5, c.w * k - 1, c.h * k - 1);
+    c.pos.forEach((p, i) => {
+      const o = r.outs[i], col = SCR_COLORS[OUT.list.indexOf(o) % SCR_COLORS.length];
+      x.fillStyle = col + '44'; x.strokeStyle = col; x.lineWidth = 2;
+      x.fillRect(ox + p.x * k, oy + p.y * k, p.w * k, p.h * k);
+      x.strokeRect(ox + p.x * k + 1, oy + p.y * k + 1, p.w * k - 2, p.h * k - 2);
+      x.fillStyle = '#fff'; x.font = '600 12px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(dispName(o.name), ox + (p.x + p.w / 2) * k, oy + (p.y + p.h / 2) * k - 7);
+      x.font = '11px system-ui,sans-serif'; x.fillStyle = 'rgba(255,255,255,.75)';
+      x.fillText('X ' + p.x, ox + (p.x + p.w / 2) * k, oy + (p.y + p.h / 2) * k + 9);
+    });
+  }
 }
 function smartApply() {
   const r = smartRead();
@@ -575,14 +629,14 @@ function smartApply() {
   if (c.w > 16384 || c.h > 16384) { toast(t('smartBad', { name: c.w + '×' + c.h }), true); return; }
   const backup = { layout: OUT.layout, smart: OUT.smart, compMode: state.compMode, compCustom: Object.assign({}, state.compCustom),
     outs: OUT.list.map((o) => ({ o, size: o.size || null, slices: JSON.parse(JSON.stringify(o.slices)) })) };
-  OUT.list.forEach((o, i) => {
+  r.outs.forEach((o, i) => {
     const p = c.pos[i], sz = r.sizes[i];
     o.size = { w: sz.w, h: sz.h };
     const old = o.slices.find((q) => !q.mask);
     const s = newSlice(1);
     if (old) { s.input = old.input || 'comp'; s.gamma = old.gamma; }
     s.src = { x: p.x / c.w, y: p.y / c.h, w: p.w / c.w, h: p.h / c.h };
-    const ov = r.sm.overlap;
+    const ov = c.ov;
     s.soft = { l: p.l && ov ? ov / p.w : 0, r: p.r && ov ? ov / p.w : 0, t: p.t && ov ? ov / p.h : 0, b: p.b && ov ? ov / p.h : 0 };
     o.slices = [s].concat(keepMasks(o));
   });
@@ -667,6 +721,7 @@ function v8Init(saved) {
   $('#smartCancel').addEventListener('click', () => { $('#smartBox').hidden = true; });
   $('#smartApply').addEventListener('click', smartApply);
   for (const b of $$('#smartArr button')) b.addEventListener('click', () => { SMART.arr = b.dataset.v; smartPaint(); });
+  for (const b of $$('#smartFit button')) b.addEventListener('click', () => { SMART.fit = b.dataset.v; smartPaint(); });
   $('#smartCols').addEventListener('input', smartPaint);
   $('#smartOverlap').addEventListener('input', smartPaint);
   window.addEventListener('keydown', v8Keys);

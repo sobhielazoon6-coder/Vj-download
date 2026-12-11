@@ -83,7 +83,7 @@ function v9SerializeClips() {
 function v9LiveOutIds() { return (typeof OUT !== 'undefined' ? OUT.list : []).filter((o) => o.rt && o.rt.win && !o.rt.win.closed).map((o) => o.id); }
 function v9SerializePlay() {
   const layers = {};
-  for (const L of state.layers) if (L.cur && L.clips[L.cur.col] === L.cur) layers[L.id] = L.cur.col;
+  for (const L of state.layers) if (L.cur && !L.cur.live && L.clips[L.cur.col] === L.cur) layers[L.id] = L.cur.col; // v10: البث المباشر لا يُستعاد
   const outs = V9.unloading ? V9.liveOuts : v9LiveOutIds();
   return { layers, outs, resume: V9.resume, cz: V9.cz };
 }

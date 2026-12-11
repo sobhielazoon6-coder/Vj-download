@@ -757,7 +757,10 @@ function perfRecentDrops(ms) {
 function schedule() {
   const tok = ++loopToken;
   const w = (typeof outputsTimingWindow === 'function' && outputsTimingWindow()) || window;
-  w.requestAnimationFrame(() => {
+  // v10: إن لم تُرسل نافذة التوقيت إطارًا (نافذة مغطاة أو على شاشة نائمة) نكمل بمؤقت، فلا تتجمد الصورة
+  let fired = false;
+  const run = () => {
+    if (fired) return; fired = true;
     if (tok !== loopToken) return;
     const now = performance.now();
     lastFrameAt = now;
@@ -779,7 +782,9 @@ function schedule() {
     try { renderFrame(now); } catch (e) { console.error(e); }
     countFps(now);
     schedule();
-  });
+  };
+  try { w.requestAnimationFrame(run); } catch (e) { window.requestAnimationFrame(run); }
+  setTimeout(run, 50);
 }
 function countFps(now) {
   frames++;
@@ -1635,6 +1640,7 @@ function relabelAll() {
   if (typeof v7Relabel === 'function') v7Relabel();
   if (typeof v8Relabel === 'function') v8Relabel();
   if (typeof v9Relabel === 'function') v9Relabel();
+  if (typeof v10Relabel === 'function') v10Relabel();
   sizePreview();
 }
 

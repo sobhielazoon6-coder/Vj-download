@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>vj_v9</title>
+<title>vj_v10</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="studio">
@@ -12,7 +12,7 @@
 <header id="topbar" class="appear">
   <div class="brand">
     <div class="logo"><span>VJ</span></div>
-    <div class="brand-txt"><b>vj_v9</b><small data-i18n="tagline"></small></div>
+    <div class="brand-txt"><b>vj_v10</b><small data-i18n="tagline"></small></div>
   </div>
   <div class="tb-actions">
     <button id="btnAdd" class="btn primary"><i class="ic-plus"></i><span data-i18n="addMedia"></span></button>
@@ -380,7 +380,10 @@
           <label class="field" id="smartColsF"><span data-i18n="gridCols"></span><input id="smartCols" class="num" data-expr="1" type="text" inputmode="decimal" dir="ltr" value="2"></label>
           <label class="field"><span data-i18n="overlapPx"></span><input id="smartOverlap" class="num" data-expr="1" type="text" inputmode="decimal" dir="ltr" value="0"></label>
         </div>
+        <div class="seg" id="smartFit"><button data-v="match" data-i18n="fitMatch"></button><button data-v="px" data-i18n="fitPx"></button></div>
+        <p class="note" data-i18n="smartOrderNote"></p>
         <div id="smartList"></div>
+        <canvas id="smartPrev"></canvas>
         <p class="smart-total"><span data-i18n="totalRes"></span> <b id="smartTotal" dir="ltr"></b></p>
         <div class="dlg-btns"><button class="btn" id="smartCancel" data-i18n="cancel"></button><button class="btn primary" id="smartApply" data-i18n="apply"></button></div>
       </div>
@@ -460,6 +463,7 @@
 <script src="v7.js"></script>
 <script src="v8.js"></script>
 <script src="v9.js"></script>
+<script src="v10.js"></script>
 <script src="control.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="remote.js"></script>
