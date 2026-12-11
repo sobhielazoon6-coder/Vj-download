@@ -198,7 +198,7 @@ function createMainWindow() {
     minWidth: 1100,
     minHeight: 700,
     show: false,
-    title: 'vj_v5',
+    title: 'vj_v6',
     backgroundColor: '#0a0c11',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.ico'),
@@ -224,7 +224,7 @@ function createMainWindow() {
     if (url !== 'about:blank') return { action: 'deny' };
     const t = outputTargets.get(String(frameName)) || { full: false, bounds: screen.getPrimaryDisplay().workArea };
     const opts = {
-      title: 'vj_v5 — ' + String(frameName || 'output'),
+      title: 'vj_v6 — ' + String(frameName || 'output'),
       backgroundColor: '#000000',
       autoHideMenuBar: true,
       show: true,

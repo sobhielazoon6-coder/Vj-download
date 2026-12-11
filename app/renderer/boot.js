@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — بدء التشغيل */
+/* vj_v6 — بدء التشغيل */
 async function boot() {
   const saved = loadSaved() || {};
   setLang(saved.lang === 'en' ? 'en' : 'ar');
@@ -11,6 +11,8 @@ async function boot() {
   if (typeof saved.master === 'number') state.master = clamp(saved.master, 0, 1);
   if (typeof saved.masterVol === 'number') state.masterVol = clamp(saved.masterVol, 0, 1);
   if (typeof saved.audioSink === 'string') state.audioSink = saved.audioSink;
+  if (saved.engine === 'legacy') state.engine = 'legacy';
+  if (FPS_CAPS.includes(saved.fpsCap)) state.fpsCap = saved.fpsCap;
   if (Number.isInteger(saved.nextLayerId) && saved.nextLayerId > 0) state.nextLayerId = saved.nextLayerId;
   // v4: المظهر الجديد «استوديو» هو الافتراضي؛ نحترم اختيار المستخدم فقط إن اختاره داخل v4
   if (saved.themeV4 && THEMES.includes(saved.theme)) state.theme = saved.theme;
@@ -54,6 +56,7 @@ async function boot() {
   buildInspector();
   buildGrid();
   selectLayer(0);
+  v6Init(saved);
   setMaster(state.master);
   setMasterVol(state.masterVol);
   paintBlackout();

@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — التحكم: MIDI، و DMX عبر Art-Net، ووضع الربط */
+/* vj_v6 — التحكم: MIDI، و DMX عبر Art-Net، ووضع الربط */
 
 i18nAdd({
   ar: {
@@ -270,8 +270,8 @@ function controlInit(saved) {
   $('#artOn').addEventListener('change', (e) => artSet(e.target.checked));
   $('#btnLearn').addEventListener('click', () => { if (isLearning()) learnStop(); else learnStart(); });
   $('#btnLearnDone').addEventListener('click', learnStop);
-  $('#btnClearMaps').addEventListener('click', () => {
-    if (!CTRL.maps.length || !window.confirm(t('confirmClearMaps'))) return;
+  $('#btnClearMaps').addEventListener('click', async () => {
+    if (!CTRL.maps.length || !(await askConfirm(t('confirmClearMaps'), t('delete')))) return;
     CTRL.maps = []; renderMapList(); controlRefreshBadges(); saveSoon(); toast(t('mapsCleared'));
   });
   bindLearnCapture();

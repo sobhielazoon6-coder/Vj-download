@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — لوحة التحكم على الهاتف */
+/* vj_v6 — لوحة التحكم على الهاتف */
 
 const I18N = {
   ar: {
@@ -93,10 +93,10 @@ const RANGES = { opacity: [0, 1, 0.01], volume: [0, 1, 0.01], transDur: [0, 4, 0
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const S = {
-  token: localStorage.getItem('vjv5_token') || '', lang: localStorage.getItem('vjv5_lang') || '', st: null, sig: '', ws: null, pv: false,
+  token: localStorage.getItem('vjv6_token') || '', lang: localStorage.getItem('vjv6_lang') || '', st: null, sig: '', ws: null, pv: false,
   lastMsg: 0, dragging: new Set(), sendT: {}, sheetL: null, thumbs: {}, allowed: new Set(), role: '', server: null, dev: null,
   pending: new Map(), retry: 0, retryT: 0, pingT: 0, stopped: false, pairing: false,
-  srv: { lock: null }, devices: [], danger: new Set(), tab: localStorage.getItem('vjv5_tab') || 'home', mLayer: '', q: '', rtt: 0, sigs: {}
+  srv: { lock: null }, devices: [], danger: new Set(), tab: localStorage.getItem('vjv6_tab') || 'home', mLayer: '', q: '', rtt: 0, sigs: {}
 };
 
 function t(k, o) { let s = (I18N[lang()] && I18N[lang()][k]) || I18N.en[k] || k; if (o) for (const x in o) s = s.split('{' + x + '}').join(String(o[x])); return s; }
@@ -109,7 +109,7 @@ function applyLang() {
   $('#kLang').textContent = lang() === 'ar' ? 'EN' : 'ع';
   $('#mSearch').placeholder = t('search');
 }
-function toggleLang() { S.lang = lang() === 'ar' ? 'en' : 'ar'; localStorage.setItem('vjv5_lang', S.lang); applyLang(); S.sig = ''; render(); }
+function toggleLang() { S.lang = lang() === 'ar' ? 'en' : 'ar'; localStorage.setItem('vjv6_lang', S.lang); applyLang(); S.sig = ''; render(); }
 let toastT = 0;
 function toast(m, err) {
   const el = $('#toast'); el.textContent = m; el.classList.toggle('err', !!err); el.classList.add('show');
@@ -195,7 +195,7 @@ function connect(code) {
     switch (m.type) {
       case 'welcome':
         authed = true; S.retry = 0; S.pairing = false;
-        if (m.token) { S.token = m.token; localStorage.setItem('vjv5_token', m.token); }
+        if (m.token) { S.token = m.token; localStorage.setItem('vjv6_token', m.token); }
         S.server = m.server; S.dev = m.device; S.role = m.device.role; S.allowed = new Set(m.allowed || []); S.danger = new Set(m.danger || []);
         if (code) { history.replaceState(null, '', location.pathname); }
         $('#login').hidden = true; $('#app').hidden = false;
@@ -212,7 +212,7 @@ function connect(code) {
         S.stopped = true;
         if (code) { closeWs(); pairFailed(m.error); return; }
         if (m.error === 'locked') { S.stopped = false; return; }
-        localStorage.removeItem('vjv5_token'); S.token = '';
+        localStorage.removeItem('vjv6_token'); S.token = '';
         showLogin(m.error === 'revoked' ? t('revoked') : t('pinBad'));
         return;
       case 'state': if (m.srv) S.srv = m.srv; onState(m.data); break;
@@ -222,7 +222,7 @@ function connect(code) {
       case 'frame': if (S.pv) $('#pvImg').src = 'data:image/jpeg;base64,' + m.data; break;
       case 'ack': onAck(m); break;
       case 'bye':
-        if (m.reason === 'revoked') { localStorage.removeItem('vjv5_token'); S.token = ''; showLogin(t('revoked')); return; }
+        if (m.reason === 'revoked') { localStorage.removeItem('vjv6_token'); S.token = ''; showLogin(t('revoked')); return; }
         if (m.reason === 'server_stop') toast(t('serverStop'), true);
         if (m.reason === 'disconnect_all' || m.reason === 'kicked') { S.stopped = true; closeWs(); setConn('off'); showKicked(); return; }
         break;
@@ -561,13 +561,13 @@ function closeSheet() { S.sheetL = null; $('#sheet').hidden = true; $('#sheetBg'
 
 
 
-/* ===================== vj_v5: التبويبات والشاشات الجديدة ===================== */
+/* ===================== vj_v6: التبويبات والشاشات الجديدة ===================== */
 function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function sceneName(c) { return c >= 0 ? t('scene') + ' ' + (c + 1) : c === -2 ? t('mixed') : t('none'); }
 function bytes(n) { if (n == null) return '—'; return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' ' + t('gb') : Math.round(n / 1024 ** 2) + ' ' + t('mb'); }
 function showTab(name) {
   if (!$('.tab[data-tab="' + name + '"]')) name = 'home';
-  S.tab = name; localStorage.setItem('vjv5_tab', name);
+  S.tab = name; localStorage.setItem('vjv6_tab', name);
   for (const el of $$('.tab')) el.hidden = el.dataset.tab !== name;
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.go === name);
   S.sigs = {};
@@ -820,7 +820,7 @@ function bindTop() {
   $('#sheetBg').addEventListener('click', closeSheet);
   $('#bOut').addEventListener('click', async () => {
     if (!(await confirmBox(t('cfLogout')))) return;
-    localStorage.removeItem('vjv5_token'); S.token = '';
+    localStorage.removeItem('vjv6_token'); S.token = '';
     showLogin('');
   });
   bindV5();

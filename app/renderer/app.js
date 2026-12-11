@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — المحرك والواجهة الرئيسية
+/* vj_v6 — المحرك والواجهة الرئيسية
    طبقات غير محدودة + فيديو وصور + قياس المقطع + قائمة تشغيل + انتقالات + ألوان ومؤثرات، على البطاقة الرسومية
    الجديد في v3: مدة كل مقطع والوقت المتبقي، قص البداية والنهاية، معاينة المقطع قبل العرض، ومظاهر ألوان */
 
@@ -23,7 +23,7 @@ const DEFAULTS = {
 const TF_DEFAULT = { fit: 'fit', scale: 1, x: 0, y: 0, rot: 0 };
 const TINT_PRESETS = ['#ff3d7f', '#ff7a1a', '#ffd21a', '#3ddc84', '#3ee0ff', '#3b6bff', '#b06bff', '#ffffff'];
 const QUALITY_CAP = { high: 0, balanced: 1920 * 1080, light: 1280 * 720 };
-const STORE_KEY = 'vj_v5_state';
+const STORE_KEY = 'vj_v6_state';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -50,8 +50,13 @@ const state = {
   nextLayerId: 1,
   theme: 'studio',
   clipUid: 1,
-  preview: { clip: null }
+  preview: { clip: null },
+  prevPx: { w: 640, h: 360 },
+  engine: 'fast',        // fast | legacy (يُطبّق بعد إعادة التشغيل)
+  fpsCap: 60,            // 0 = بلا حد
+  ui: { bh: 330 }        // ارتفاع لوحة الخصائص في الأسفل
 };
+const FPS_CAPS = [30, 50, 60, 120, 0];
 
 /* ===================== التخزين ===================== */
 let saveTimer = null;
@@ -74,6 +79,7 @@ function saveNow() {
       outputs: (typeof outputsSerialize === 'function') ? outputsSerialize() : [],
       control: (typeof controlSerialize === 'function') ? controlSerialize() : {},
       theme: state.theme, themeV4: true,
+      engine: state.engine, fpsCap: state.fpsCap, ui: state.ui,
       remote: (typeof remoteSerialize === 'function') ? remoteSerialize() : {}
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
@@ -81,7 +87,7 @@ function saveNow() {
 }
 function loadSaved() {
   // إن لم توجد إعدادات v3 نأخذ إعدادات v2 كما هي (دون تعديلها)
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('vj_v4_state') || localStorage.getItem('vj_v3_state') || localStorage.getItem('vj_v2_state') || 'null'); } catch (e) { return null; }
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('vj_v5_state') || localStorage.getItem('vj_v4_state') || localStorage.getItem('vj_v3_state') || localStorage.getItem('vj_v2_state') || 'null'); } catch (e) { return null; }
 }
 
 /* ===================== الطبقات ===================== */
@@ -116,10 +122,9 @@ function addLayer() {
   saveSoon();
   toast(t('layerAdded', { n: state.layers.length }));
 }
-function removeLayer(L) {
-  if (state.layers.length <= 1) { toast(t('lastLayer'), true); return; }
-  const hasClips = L.clips.some(Boolean);
-  if (hasClips && !window.confirm(t('confirmRemoveLayer', { n: layerIndex(L) + 1 }))) return;
+function removeLayer(L) { return deleteLayer(L); }
+function removeLayerNow(L) {
+  if (state.layers.length <= 1) return;
   for (let c = 0; c < COLS; c++) if (L.clips[c]) removeClip(L, c, true);
   if (gl && !gl.isContextLost()) { if (L.tA.tex) gl.deleteTexture(L.tA.tex); if (L.tB.tex) gl.deleteTexture(L.tB.tex); }
   const i = layerIndex(L);
@@ -133,9 +138,15 @@ function removeLayer(L) {
 }
 
 /* ===================== WebGL ===================== */
-const glCanvas = document.createElement('canvas');
-glCanvas.width = 1920; glCanvas.height = 1080;
-let gl = null, glVersion = 0, prog1 = null, prog2 = null, quadBuf = null, fbo = null, fboTex = null;
+/* v6: محرك جديد. كل الرسم في سياق WebGL واحد على لوحة خارج الشاشة (OffscreenCanvas):
+   الصورة الكاملة تُرسم مرة واحدة في compFbo، ثم تُرسم كل شاشة بحجمها هي وتُنقل إلى نافذتها دون نسخ (ImageBitmap).
+   إن لم يدعم الجهاز ذلك نعود إلى طريقة v5 (المحرك المتوافق). */
+let glCanvas = null;
+let ENGINE = 'legacy';           // fast | legacy
+let gl = null, glVersion = 0, prog1 = null, prog2 = null, progOut = null, quadBuf = null, outBuf = null, fbo = null, fboTex = null;
+let compFbo = null, compTex = null;
+const FEEDS = new Map();         // طبقات تُرسل وحدها إلى شاشة: id ← { fbo, tex, w, h, used }
+const GEO = new Map();           // هندسة الأجزاء (تشويه شبكي): id ← { key, buf, n }
 
 const VS = `
 attribute vec2 aPos;
@@ -293,22 +304,45 @@ function makeTex() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
   return tx;
 }
-function allocFbo() {
-  if (!fboTex) fboTex = makeTex();
-  gl.bindTexture(gl.TEXTURE_2D, fboTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, state.comp.w, state.comp.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  if (!fbo) fbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+function fboPair(tex, fb, w, h) {
+  if (!tex) tex = makeTex();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  if (!fb) fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fb };
 }
-function initGL() {
-  const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true,
+function allocFbo() {
+  const W = state.comp.w, H = state.comp.h;
+  let r = fboPair(fboTex, fbo, W, H); fboTex = r.tex; fbo = r.fb;
+  r = fboPair(compTex, compFbo, W, H); compTex = r.tex; compFbo = r.fb;
+  for (const f of FEEDS.values()) { const q = fboPair(f.tex, f.fbo, W, H); f.tex = q.tex; f.fbo = q.fb; f.w = W; f.h = H; }
+}
+function glOpts() {
+  return { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true,
     preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };
+}
+/* اختيار المحرك: السريع إن أمكن، وإلا المتوافق. يمكن فرض المتوافق من لوحة «التكوين» (يُطبّق بعد إعادة التشغيل) */
+function initGL() {
+  const opts = glOpts();
   if (!gl) {
-    gl = glCanvas.getContext('webgl2', opts);
-    glVersion = gl ? 2 : 0;
-    if (!gl) { gl = glCanvas.getContext('webgl', opts) || glCanvas.getContext('experimental-webgl', opts); glVersion = gl ? 1 : 0; }
+    if (state.engine !== 'legacy' && typeof OffscreenCanvas === 'function' && typeof ImageBitmapRenderingContext === 'function') {
+      try {
+        const oc = new OffscreenCanvas(1280, 720);
+        const g = oc.getContext('webgl2', opts);
+        if (g && typeof oc.transferToImageBitmap === 'function') { glCanvas = oc; gl = g; glVersion = 2; ENGINE = 'fast'; }
+      } catch (e) { gl = null; }
+    }
+    if (!gl) {
+      glCanvas = document.createElement('canvas');
+      glCanvas.width = 1920; glCanvas.height = 1080;
+      gl = glCanvas.getContext('webgl2', opts);
+      glVersion = gl ? 2 : 0;
+      if (!gl) { gl = glCanvas.getContext('webgl', opts) || glCanvas.getContext('experimental-webgl', opts); glVersion = gl ? 1 : 0; }
+      ENGINE = 'legacy';
+    }
     if (!gl) return false;
     glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast(t('gpuLost'), true); }, false);
     glCanvas.addEventListener('webglcontextrestored', () => { resetGLObjects(); setupGLObjects(); toast(t('gpuBack')); }, false);
@@ -317,22 +351,31 @@ function initGL() {
   return true;
 }
 function resetGLObjects() {
-  prog1 = prog2 = quadBuf = fbo = fboTex = null;
+  prog1 = prog2 = progOut = quadBuf = outBuf = fbo = fboTex = compFbo = compTex = null;
+  FEEDS.clear(); GEO.clear();
   for (const L of state.layers) for (const s of [L.tA, L.tB]) { s.tex = null; s.has = false; s.t = -1; }
 }
 function setupGLObjects() {
   prog1 = linkProgram(gl, VS, FS1);
   prog2 = linkProgram(gl, VS, FS2);
+  progOut = linkProgram(gl, OVS, OFS);
+  progOut.aUv = gl.getAttribLocation(progOut.p, 'aUv');
   quadBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  outBuf = gl.createBuffer();
+  bindQuad();
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   state.maxTex = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096, (gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [4096])[0] || 4096);
   for (const L of state.layers) { L.tA.tex = makeTex(); L.tB.tex = makeTex(); }
   allocFbo();
+}
+/* المربع الكامل للمرحلتين الأولى والثانية */
+function bindQuad() {
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  if (!quadBuf._filled) { gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); quadBuf._filled = true; }
+  if (progOut && progOut.aUv >= 0) gl.disableVertexAttribArray(progOut.aUv);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 }
 function gpuName() {
   let name = '';
@@ -367,9 +410,9 @@ function applyResolution() {
   if (w > mx || h > mx) { const s = Math.min(mx / w, mx / h); w = Math.floor(w * s); h = Math.floor(h * s); }
   w = Math.max(16, w - (w % 2)); h = Math.max(16, h - (h % 2));
   $('#compRes').textContent = w + '×' + h;
-  if (w === state.comp.w && h === state.comp.h && glCanvas.width === w && glCanvas.height === h) return;
+  if (w === state.comp.w && h === state.comp.h && (ENGINE === 'fast' || (glCanvas.width === w && glCanvas.height === h))) return;
   state.comp.w = w; state.comp.h = h;
-  glCanvas.width = w; glCanvas.height = h;
+  if (ENGINE === 'legacy') { glCanvas.width = w; glCanvas.height = h; }
   if (gl && !gl.isContextLost()) allocFbo();
   sizePreview();
 }
@@ -475,7 +518,7 @@ function drawLayer(L, now) {
   gl.uniform1f(u1.uMirror, P.mirror ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, compFbo);
   gl.viewport(0, 0, W, H);
   setBlend(P.blend | 0);
   gl.useProgram(prog2.p);
@@ -493,7 +536,42 @@ function drawLayer(L, now) {
   gl.uniform1f(u2.uAlpha, alpha);
   gl.uniform1f(u2.uMaster, state.master * state.blackFade);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
+  // الطبقة وحدها لشاشة اختارتها مصدرًا (v6)
+  const feed = FEEDS.get(L.id);
+  if (feed && feed.used) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, feed.fbo);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
 }
+
+/* الطبقات المطلوبة وحدها: تُحجز لها مساحة فقط إن اختارتها شاشة تعمل */
+function syncFeeds(ids) {
+  for (const [id, f] of FEEDS) {
+    f.used = ids.has(id) && !!layerById(id);
+    if (!f.used && performance.now() - (f.lastUse || 0) > 10000) {
+      gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fbo); FEEDS.delete(id);
+    }
+  }
+  for (const id of ids) {
+    if (!layerById(id)) continue;
+    let f = FEEDS.get(id);
+    if (!f) {
+      const q = fboPair(null, null, state.comp.w, state.comp.h);
+      f = { tex: q.tex, fbo: q.fb, w: state.comp.w, h: state.comp.h, used: true };
+      FEEDS.set(id, f);
+    }
+    f.used = true; f.lastUse = performance.now();
+  }
+  for (const f of FEEDS.values()) {
+    if (!f.used) continue;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
+    gl.viewport(0, 0, f.w, f.h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+}
+function feedTex(id) { const f = id && id !== 'comp' ? FEEDS.get(id) : null; return f && f.used ? f.tex : compTex; }
 
 let lastNow = 0;
 function renderFrame(now) {
@@ -523,15 +601,22 @@ function renderFrame(now) {
 
   applyVolumes(now);
   if (!gl || gl.isContextLost()) return;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, state.comp.w, state.comp.h);
+  bindQuad();
   gl.disable(gl.BLEND);
+  syncFeeds(typeof outputsFeedIds === 'function' ? outputsFeedIds() : new Set());
+  gl.bindFramebuffer(gl.FRAMEBUFFER, compFbo);
+  gl.viewport(0, 0, state.comp.w, state.comp.h);
   gl.clearColor(0, 0, 0, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   for (const L of state.layers) drawLayer(L, now);
 
-  blitPreview();
-  if (typeof outputsRender === 'function') outputsRender();
+  if (ENGINE === 'fast') {
+    outputsPresent();          // المعاينة وكل الشاشات من السياق نفسه
+  } else {
+    blitComp();
+    blitPreview();
+    outputsRender();
+  }
   updateProgress();
 }
 
@@ -603,21 +688,38 @@ function paintMuteAll() {
 
 /* ===================== المعاينة ===================== */
 const prevCanvas = $('#preview');
-const prevCtx = prevCanvas.getContext('2d', { alpha: false });
+let prevCtx = null;          // 2d (المتوافق) أو bitmaprenderer (السريع)، يُنشأ عند أول استعمال
+/* المعاينة: صندوق ثابت، والصورة داخله بنسبة الشاشة الكاملة (حتى 9600×1080 تبقى ظاهرة) */
 function sizePreview() {
-  const wrap = $('#previewWrap');
-  const cw = wrap.clientWidth || 360;
-  wrap.style.aspectRatio = state.comp.w + ' / ' + state.comp.h;
+  const wrap = prevCanvas.parentElement;
+  const bw = wrap.clientWidth || 360, bh = wrap.clientHeight || 200;
+  const ar = state.comp.w / state.comp.h;
+  let cw = bw, ch = bw / ar;
+  if (ch > bh) { ch = bh; cw = bh * ar; }
+  prevCanvas.style.width = Math.max(2, Math.floor(cw)) + 'px';
+  prevCanvas.style.height = Math.max(2, Math.floor(ch)) + 'px';
   const dpr = window.devicePixelRatio || 1;
-  prevCanvas.width = Math.max(2, Math.round(cw * dpr));
-  prevCanvas.height = Math.max(2, Math.round(cw * dpr * state.comp.h / state.comp.w));
+  const pw = Math.max(2, Math.round(cw * dpr)), ph = Math.max(2, Math.round(ch * dpr));
+  state.prevPx = { w: pw, h: ph };
+  if (ENGINE !== 'fast') { prevCanvas.width = pw; prevCanvas.height = ph; }
 }
 function blitPreview() {
+  if (!prevCtx) prevCtx = prevCanvas.getContext('2d', { alpha: false });
   prevCtx.drawImage(glCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
 }
+/* المحرك المتوافق: نسخ الصورة الكاملة إلى اللوحة الظاهرة */
+function blitComp() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, state.comp.w, state.comp.h);
+  gl.disable(gl.BLEND);
+  drawOutQuad(compTex, FULL_SLICE, state.comp.w, state.comp.h, false);
+  bindQuad();
+}
+/* صورة الشاشة الكاملة كما تظهر الآن (للمحرّر المتقدم وللهاتف) */
+function compImage() { return ENGINE === 'fast' ? prevCanvas : glCanvas; }
 
 /* ===================== حلقة العرض ===================== */
-let loopToken = 0, lastFrameAt = 0, frames = 0, fpsT = 0, lowFps = 0;
+let loopToken = 0, lastFrameAt = 0, lastRenderAt = 0, frames = 0, fpsT = 0, lowFps = 0;
 /* قياس الأداء للمراقبة: الإطارات في الثانية، والإطارات الضائعة (تأخر الرسم عن موعده) */
 const PERF = { fps: 0, dropped: 0, drops: [], prev: 0, frameMs: 1000 / 60 };
 function noteFrame(now) {
@@ -641,6 +743,10 @@ function schedule() {
     if (tok !== loopToken) return;
     const now = performance.now();
     lastFrameAt = now;
+    // حد الإطارات (v6): شاشة 240Hz لا تعني رسم 240 مرة في الثانية
+    const iv = state.fpsCap > 0 ? 1000 / state.fpsCap : 0;
+    if (iv && now - lastRenderAt < iv - 1.5) { schedule(); return; }
+    lastRenderAt = (iv && now - lastRenderAt < iv * 2) ? lastRenderAt + iv : now;
     noteFrame(now);
     try { renderFrame(now); } catch (e) { console.error(e); }
     countFps(now);
@@ -1024,6 +1130,7 @@ function pickFiles(target) { pickTarget = target; fileInput.click(); }
 function buildGrid() {
   const grid = $('#grid');
   grid.innerHTML = '';
+  grid.appendChild(buildColbar());
   for (let li = state.layers.length - 1; li >= 0; li--) {
     const L = state.layers[li];
     const row = document.createElement('div');
@@ -1049,6 +1156,7 @@ function buildGrid() {
     $('.lh-mute', row).classList.toggle('on', !!L.params.mute);
     $('.lh-mute', row).addEventListener('click', (e) => { e.stopPropagation(); if (isLearning()) return; L.params.mute = !L.params.mute; paintLayerMute(L); saveSoon(); });
     const head = $('.lhead', row);
+    head.addEventListener('contextmenu', (e) => { e.preventDefault(); if (isLearning()) return; layerMenu(e, L); });
     head.addEventListener('click', (e) => {
       if (document.body.classList.contains('learning')) return;
       if (!e.target.closest('.sl') && !e.target.closest('.lh-btn')) selectLayer(layerIndex(L));
@@ -1073,7 +1181,7 @@ function buildGrid() {
         selectClips([clip]);
         trigger(L, clip);
       });
-      cell.addEventListener('contextmenu', (e) => { e.preventDefault(); if (isLearning()) return; removeClip(L, c); });
+      cell.addEventListener('contextmenu', (e) => { e.preventDefault(); if (isLearning()) return; cellMenu(e, L, c); });
       cell.addEventListener('dragenter', (e) => { e.preventDefault(); cell.classList.add('dragover'); });
       cell.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
       cell.addEventListener('dragleave', () => cell.classList.remove('dragover'));
@@ -1458,6 +1566,8 @@ function relabelAll() {
   if (typeof controlRelabel === 'function') controlRelabel();
   if (typeof remoteRelabel === 'function') remoteRelabel();
   $('#gpuInfo').textContent = state.gpuText || '';
+  v6Relabel();
+  sizePreview();
 }
 
 /* المظهر */

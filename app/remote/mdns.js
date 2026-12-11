@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — الاكتشاف التلقائي على الشبكة المحلية عبر mDNS / DNS-SD (بدون إنترنت وبدون خادم خارجي)
+/* vj_v6 — الاكتشاف التلقائي على الشبكة المحلية عبر mDNS / DNS-SD (بدون إنترنت وبدون خادم خارجي)
    - يعلن الخدمة _vjremote._tcp.local واسم الجهاز vj-xxxxxxxx.local
    - تطبيق أندرويد يجد البرنامج بواسطة NsdManager، والمتصفح يفتح http://vj-xxxxxxxx.local:8790
    - إن كان المنفذ 5353 مشغولًا ولا يمكن مشاركته يبقى الاتصال بالرمز أو بالعنوان يعمل كما هو. */
@@ -135,7 +135,7 @@ function start(opts) {
   M.port = opts.port; M.id = String(opts.id || '').slice(0, 16); M.name = opts.name || 'vj';
   M.addrs = (opts.addrs || []).slice(0, 8);
   M.host = 'vj-' + M.id.slice(0, 8) + '.local';
-  M.inst = cleanLabel('vj_v5 ' + M.name);
+  M.inst = cleanLabel('vj_v6 ' + M.name);
   M.err = '';
   try {
     const s = dgram.createSocket({ type: 'udp4', reuseAddr: true });

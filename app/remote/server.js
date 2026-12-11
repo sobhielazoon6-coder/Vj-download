@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — خادم التحكم عن بعد داخل البرنامج
+/* vj_v6 — خادم التحكم عن بعد داخل البرنامج
    - HTTP: صفحة لوحة التحكم للمتصفح، وواجهة REST للعمليات البسيطة.
    - WebSocket على /ws: التحكم اللحظي والحالة والمعاينة.
    - يعمل بلا إنترنت ولا خادم خارجي. الإنترنت اختياري (tunnel.js). */
@@ -171,7 +171,7 @@ function readBody(req, max) {
 }
 function info() {
   return {
-    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v5', name: S.name, id: serverId(),
+    protocol: P.PROTOCOL, version: P.PROTOCOL_VERSION, app: 'vj_v6', name: S.name, id: serverId(),
     port: S.port, ws: '/ws', pairing: !!DEV.pairInfo() && DEV.pairInfo().left > 0
   };
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>vj_v5</title>
+<title>vj_v6</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="studio">
@@ -12,33 +12,11 @@
 <header id="topbar" class="appear">
   <div class="brand">
     <div class="logo"><span>VJ</span></div>
-    <div class="brand-txt"><b>vj_v5</b><small data-i18n="tagline"></small></div>
+    <div class="brand-txt"><b>vj_v6</b><small data-i18n="tagline"></small></div>
   </div>
   <div class="tb-actions">
     <button id="btnAdd" class="btn primary"><i class="ic-plus"></i><span data-i18n="addMedia"></span></button>
     <button id="btnAddLayer" class="btn"><span data-i18n="addLayer"></span></button>
-    <div class="field">
-      <label for="compSel" data-i18n="composition"></label>
-      <select id="compSel">
-        <option value="auto" data-i18n="compAuto"></option>
-        <option value="1280x720">&lrm;1280×720</option>
-        <option value="1920x1080">&lrm;1920×1080</option>
-        <option value="2560x1440">&lrm;2560×1440</option>
-        <option value="3840x2160">&lrm;3840×2160 (4K)</option>
-        <option value="custom" data-i18n="custom"></option>
-      </select>
-      <input id="compW" class="num" type="number" min="64" max="16384" step="1" hidden>
-      <input id="compH" class="num" type="number" min="64" max="16384" step="1" hidden>
-    </div>
-    <div class="field">
-      <label for="qualitySel" data-i18n="performance"></label>
-      <select id="qualitySel">
-        <option value="high" data-i18n="qHigh"></option>
-        <option value="auto" data-i18n="qAuto"></option>
-        <option value="balanced" data-i18n="qBalanced"></option>
-        <option value="light" data-i18n="qLight"></option>
-      </select>
-    </div>
     <button id="btnOutputs" class="btn"><span data-i18n="advancedOutput"></span></button>
     <button id="btnLive" class="btn out"><span class="live-dot"></span><span class="lbl"></span></button>
     <button id="btnPhone" class="btn phone-btn"><span class="ph-ic">📱</span><span data-i18n="phone"></span><span class="ph-count"></span></button>
@@ -62,33 +40,67 @@
     <div id="grid"></div>
   </section>
 
-  <aside id="side">
-    <section class="panel appear" id="previewPanel">
-      <div class="panel-title"><h2 data-i18n="preview"></h2><span class="badge" id="outBadge"></span></div>
-      <div id="previewWrap"><canvas id="preview"></canvas><div id="previewEmpty" data-i18n="previewEmpty"></div></div>
-      <div class="master">
-        <div class="sl master-sl" style="--c:#ffffff" data-map="master">
-          <span data-i18n="master"></span>
-          <input type="range" id="masterSl" min="0" max="1" step="0.001" value="1">
-          <b id="masterVal">100%</b>
-        </div>
-        <button id="btnBlack" class="btn ghost" data-map="blackout"></button>
-      </div>
-      <div class="master">
-        <div class="sl master-sl" style="--c:#3ddc84" data-map="mastervol">
-          <span data-i18n="masterVol"></span>
-          <input type="range" id="masterVolSl" min="0" max="1" step="0.001" value="1">
-          <b id="masterVolVal">100%</b>
-        </div>
-        <button id="btnMuteAll" class="btn ghost" data-map="muteall"></button>
-      </div>
-    </section>
+  <div id="splitter"></div>
 
-    <section class="panel appear" id="inspector">
+  <section class="panel appear" id="inspector">
       <div class="tabs">
+        <button class="tab" data-tab="comp" data-i18n="tabComp"></button>
         <button class="tab on" data-tab="layer" id="tabLayer"></button>
         <button class="tab" data-tab="clip" id="tabClip"></button>
         <button class="tab" data-tab="ctrl" data-i18n="tabControl"></button>
+      </div>
+
+      <div class="tabpane" data-pane="comp" hidden>
+        <div class="insp-body">
+          <div class="grp">
+            <h3 data-i18n="composition"></h3>
+            <div class="field col">
+      <label for="compSel" data-i18n="composition"></label>
+      <select id="compSel">
+        <option value="auto" data-i18n="compAuto"></option>
+        <option value="1280x720">&lrm;1280×720</option>
+        <option value="1920x1080">&lrm;1920×1080</option>
+        <option value="2560x1440">&lrm;2560×1440</option>
+        <option value="3840x2160">&lrm;3840×2160 (4K)</option>
+        <option value="custom" data-i18n="custom"></option>
+      </select>
+      <input id="compW" class="num" type="number" min="64" max="16384" step="1" hidden>
+      <input id="compH" class="num" type="number" min="64" max="16384" step="1" hidden>
+    </div>
+            <p class="note" data-i18n="compNote"></p>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="performance"></h3>
+            <div class="field col">
+      <label for="qualitySel" data-i18n="performance"></label>
+      <select id="qualitySel">
+        <option value="high" data-i18n="qHigh"></option>
+        <option value="auto" data-i18n="qAuto"></option>
+        <option value="balanced" data-i18n="qBalanced"></option>
+        <option value="light" data-i18n="qLight"></option>
+      </select>
+    </div>
+            <h3 data-i18n="fpsCap"></h3>
+            <div class="seg seg5" id="fpsSeg">
+              <button data-v="30">30</button><button data-v="50">50</button><button data-v="60">60</button><button data-v="120">120</button><button data-v="0">&infin;</button>
+            </div>
+            <p class="note" data-i18n="fpsNote"></p>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="engine"></h3>
+            <div class="seg seg2" id="engineSeg">
+              <button data-v="fast" data-i18n="engFast"></button>
+              <button data-v="legacy" data-i18n="engLegacy"></button>
+            </div>
+            <p class="note" id="engineNote"></p>
+          </div>
+          <div class="grp">
+            <h3 data-i18n="howToTitle"></h3>
+            <p class="note" data-i18n="howTo1"></p>
+            <p class="note" data-i18n="howTo2"></p>
+            <p class="note" data-i18n="howTo3"></p>
+          </div>
+        </div>
       </div>
 
       <div class="tabpane" data-pane="layer">
@@ -248,11 +260,55 @@
       </div>
     </section>
 
+
+  <aside id="side">
+    <section class="panel appear" id="previewPanel">
+      <div class="panel-title"><h2 data-i18n="preview"></h2><button class="btn sm ghost" id="btnBigPrev" data-i18n="bigger"></button></div>
+      <div id="previewWrap"><canvas id="preview"></canvas><div id="previewEmpty" data-i18n="previewEmpty"></div></div>
+      <div class="master">
+        <div class="sl master-sl" style="--c:#ffffff" data-map="master">
+          <span data-i18n="master"></span>
+          <input type="range" id="masterSl" min="0" max="1" step="0.001" value="1">
+          <b id="masterVal">100%</b>
+        </div>
+        <button id="btnBlack" class="btn ghost" data-map="blackout"></button>
+      </div>
+      <div class="master">
+        <div class="sl master-sl" style="--c:#3ddc84" data-map="mastervol">
+          <span data-i18n="masterVol"></span>
+          <input type="range" id="masterVolSl" min="0" max="1" step="0.001" value="1">
+          <b id="masterVolVal">100%</b>
+        </div>
+        <button id="btnMuteAll" class="btn ghost" data-map="muteall"></button>
+      </div>
+    </section>
+
+    <section class="panel appear" id="screensPanel">
+      <div class="panel-title"><h2 data-i18n="screens"></h2><span class="badge" id="outBadge"></span></div>
+      <div id="scrList"></div>
+    </section>
     <section class="panel appear" id="gpuPanel">
       <div class="gpu"><span class="gpu-dot"></span><span id="gpuInfo"></span></div>
     </section>
   </aside>
 </main>
+
+<!-- v6: معاينة كبيرة -->
+<div id="bigPrev" hidden>
+  <div class="bp-box">
+    <div class="ao-head"><h2 data-i18n="preview"></h2><button class="btn sm primary" id="bpClose" data-i18n="close"></button></div>
+    <div id="bigWrap"></div>
+  </div>
+</div>
+
+<!-- v6: قائمة الزر الأيمن ونافذة التأكيد -->
+<div id="ctxMenu" hidden></div>
+<div id="dlg" hidden>
+  <div class="dlg-box">
+    <p id="dlgMsg"></p>
+    <div class="dlg-btns"><button class="btn" id="dlgCancel" data-i18n="cancel"></button><button class="btn danger" id="dlgOk"></button></div>
+  </div>
+</div>
 
 <!-- الإخراج المتقدم -->
 <div id="aoModal" hidden>
@@ -352,6 +408,7 @@
 <script src="app.js"></script>
 <script src="preview.js"></script>
 <script src="outputs.js"></script>
+<script src="v6.js"></script>
 <script src="control.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="remote.js"></script>

@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — التحكم عن بعد من جهة البرنامج:
+/* vj_v6 — التحكم عن بعد من جهة البرنامج:
    نافذة «الهاتف» (الإقران والأجهزة الموثوقة وطرق الاتصال)، وإرسال الحالة للأجهزة، وتنفيذ أوامرها بنتيجة حقيقية. */
 
 i18nAdd({
@@ -107,7 +107,7 @@ function remoteBuildState() {
   const prog = scProgram(), used = scUsed();
   const mon = remoteMonitor();
   return {
-    app: 'vj_v5', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
+    app: 'vj_v6', lang: currentLang(), master: r3(state.master), masterVol: r3(state.masterVol),
     muteAll: state.muteAll, blackout: state.blackout, live: typeof outputsAnyLive === 'function' && outputsAnyLive(),
     fps: Number(($('#fps') && $('#fps').textContent) || 0), sel: selL() ? selL().id : null,
     active: state.layers.filter((L) => L.cur).length, layers,
@@ -434,7 +434,7 @@ function paintDevices() {
     b.textContent = d.revoked ? t('phForget') : t('phRevoke');
     b.addEventListener('click', async () => {
       if (d.revoked) { await window.vjAPI.remoteForget(d.id); }
-      else { if (!window.confirm(t('phConfirmRevoke', { n: d.name }))) return; await window.vjAPI.remoteRevoke(d.id); }
+      else { if (!(await askConfirm(t('phConfirmRevoke', { n: d.name }), t('delete')))) return; await window.vjAPI.remoteRevoke(d.id); }
       remoteRefreshIps();
     });
     box.appendChild(row);
@@ -553,7 +553,7 @@ async function remoteInit(saved) {
   $('#phRole').addEventListener('change', async (e) => { RM.pairRole = e.target.value; RM.pair = await window.vjAPI.remotePairNew(RM.pairRole); phPaint(); saveSoon(); });
   $('#phNewCode').addEventListener('click', async () => { RM.pair = await window.vjAPI.remotePairNew(RM.pairRole); phPaint(); });
   $('#phUnlock').addEventListener('click', async () => { await window.vjAPI.remoteUnlock(); RM.lock = null; phPaint(); });
-  $('#phDiscAll').addEventListener('click', async () => { if (!window.confirm(t('phConfirmDisc'))) return; await window.vjAPI.remoteDisconnectAll(); });
+  $('#phDiscAll').addEventListener('click', async () => { if (!(await askConfirm(t('phConfirmDisc'), 'Disconnect All'))) return; await window.vjAPI.remoteDisconnectAll(); });
   $('#phAuto').addEventListener('change', (e) => { RM.auto = e.target.checked; saveSoon(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#phModal').hidden) { phClose(); e.stopImmediatePropagation(); } }, true);
 

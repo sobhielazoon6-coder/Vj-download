@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — هوت سبوت ويندوز: يفتح نقطة اتصال اللابتوب بواجهة Windows الرسمية (NetworkOperatorTetheringManager).
+/* vj_v6 — هوت سبوت ويندوز: يفتح نقطة اتصال اللابتوب بواجهة Windows الرسمية (NetworkOperatorTetheringManager).
    لا نفترض النجاح: إن رفض ويندوز نعيد سبب الرفض ليعرض البرنامج الحل اليدوي. */
 const { spawn } = require('child_process');
 

@@ -1,5 +1,5 @@
 'use strict';
-/* vj_v5 — الشاشات: إخراج متعدد، أجزاء، تصحيح الزوايا، دمج الحواف، صورة اختبار، ومحرّر الشاشات المتقدم */
+/* vj_v6 — الشاشات: إخراج متعدد، أجزاء، تصحيح الزوايا، دمج الحواف، صورة اختبار، ومحرّر الشاشات المتقدم */
 
 i18nAdd({
   ar: {
@@ -18,7 +18,12 @@ i18nAdd({
     layoutSpread: 'وُزّعت الصورة أفقيًا على {n} شاشة.', layoutSame: 'نفس الصورة على كل الشاشات.',
     pickDisplay: 'المخرج', maskN: 'قناع {n}', addMask: 'قناع أسود', feather: 'نعومة حواف القناع',
     hintMask: 'القناع الأسود يغطي جزءًا من الإخراج (مثل شباك أو باب). اسحب زواياه الأربع لتطابق الشباك.',
-    viewTest: 'صورة اختبار', viewBlack: 'أسود', outStartedOne: 'بدأت {name}.', outStoppedOne: 'توقفت {name}.'
+    viewTest: 'صورة اختبار', viewBlack: 'أسود', outStartedOne: 'بدأت {name}.', outStoppedOne: 'توقفت {name}.',
+    sliceInput: 'المصدر', srcComp: 'الصورة الكاملة (كل الطبقات)', srcMixed: 'مختلط',
+    feedLegacy: 'اختيار طبقة وحدها يعمل مع المحرك السريع فقط؛ هنا تظهر الصورة الكاملة.',
+    meshWarp: 'تشويه بالنقاط (Mesh)', meshOn: 'نقاط التشويه', meshGrid: 'عدد النقاط', resetMesh: 'إعادة النقاط',
+    hintMesh: 'اسحب أي نقطة لثني الصورة على سطح غير مستوٍ (عمود، قبة، زاوية). اسحب من الداخل لتحريك الكل. Shift يلغي الالتصاق.',
+    meshNote: 'النقاط تحل محل الزوايا الأربع ما دامت مفعّلة.'
   },
   en: {
     liveOn: 'Start outputs', liveOff: 'Stop outputs', screenN: 'Screen {n}', sliceN: 'Slice {n}',
@@ -36,7 +41,12 @@ i18nAdd({
     layoutSpread: 'Image spread across {n} screens.', layoutSame: 'Same image on all screens.',
     pickDisplay: 'Output to', maskN: 'Mask {n}', addMask: 'Black mask', feather: 'Mask edge softness',
     hintMask: 'A black mask covers part of the output (a window or a door). Drag its four corners to match the window.',
-    viewTest: 'test pattern', viewBlack: 'black', outStartedOne: '{name} started.', outStoppedOne: '{name} stopped.'
+    viewTest: 'test pattern', viewBlack: 'black', outStartedOne: '{name} started.', outStoppedOne: '{name} stopped.',
+    sliceInput: 'Source', srcComp: 'Whole composition (all layers)', srcMixed: 'Mixed',
+    feedLegacy: 'Sending a single layer works with the fast engine only; the whole composition is shown here.',
+    meshWarp: 'Mesh warp (points)', meshOn: 'Warp points', meshGrid: 'Points', resetMesh: 'Reset points',
+    hintMesh: 'Drag any point to bend the image onto an uneven surface (pillar, dome, corner). Drag inside to move everything. Shift disables snapping.',
+    meshNote: 'While on, the points replace the four corners.'
   }
 });
 
@@ -46,7 +56,8 @@ const DEF_CORNERS = () => [[0, 0], [1, 0], [1, 1], [0, 1]];
 function oUid() { return 'o' + Date.now().toString(36) + (OUT.uid++); }
 function newSlice(n) {
   return { id: oUid(), name: t('sliceN', { n }), on: true, src: { x: 0, y: 0, w: 1, h: 1 }, dst: DEF_CORNERS(),
-    soft: { l: 0, r: 0, t: 0, b: 0 }, gamma: 2.2, test: false, flipH: false, flipV: false, mask: false, feather: 0 };
+    soft: { l: 0, r: 0, t: 0, b: 0 }, gamma: 2.2, test: false, flipH: false, flipV: false, mask: false, feather: 0,
+    input: 'comp', warp: null };
 }
 function newMask(n) {
   const m = newSlice(n);
@@ -70,6 +81,7 @@ function findDisplay(o) {
 function outPixelSize(o) {
   const d = findDisplay(o);
   if (d) return { w: d.pixelWidth, h: d.pixelHeight };
+  if (o.rt && o.rt.pw) return { w: o.rt.pw, h: o.rt.ph };
   if (o.rt && o.rt.canvas) return { w: o.rt.canvas.width || 1920, h: o.rt.canvas.height || 1080 };
   return { w: 1920, h: 1080 };
 }
@@ -103,6 +115,12 @@ function sanitizeSlice(s, n) {
   if (s.soft) d.soft = { l: num(s.soft.l, 0, 0.5, 0), r: num(s.soft.r, 0, 0.5, 0), t: num(s.soft.t, 0, 0.5, 0), b: num(s.soft.b, 0, 0.5, 0) };
   d.gamma = num(s.gamma, 1, 3, 2.2);
   d.test = !!s.test; d.flipH = !!s.flipH; d.flipV = !!s.flipV; d.mask = !!s.mask; d.feather = num(s.feather, 0, 0.5, 0);
+  d.input = typeof s.input === 'string' && /^(comp|L\d+)$/.test(s.input) ? s.input : 'comp';
+  if (s.warp && typeof s.warp === 'object' && Number.isInteger(s.warp.n) && s.warp.n >= 3 && s.warp.n <= 9 &&
+      Array.isArray(s.warp.pts) && s.warp.pts.length === s.warp.n * s.warp.n &&
+      s.warp.pts.every((p) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))) {
+    d.warp = { on: s.warp.on !== false, n: s.warp.n, pts: s.warp.pts.map((p) => [clamp(Number(p[0]), -1, 2), clamp(Number(p[1]), -1, 2)]) };
+  }
   return d;
 }
 function outputsLoad(saved) {
@@ -208,6 +226,173 @@ function quadVerts(dst) {
   return out;
 }
 
+/* ===================== v6: التشويه الشبكي (نقاط Mesh Warp) ===================== */
+const MESH_SUB = 8;                       // تقسيمات كل خلية بين نقطتين
+const GEO_CACHE = new WeakMap();          // جزء ← { key, arr }
+const FULL_SLICE = { id: '__full', on: true, src: { x: 0, y: 0, w: 1, h: 1 }, dst: [[0, 0], [1, 0], [1, 1], [0, 1]],
+  soft: { l: 0, r: 0, t: 0, b: 0 }, gamma: 2.2, test: false, flipH: false, flipV: false, mask: false, feather: 0, warp: null };
+
+/* تحويل منظوري من المربع (0..1) إلى رباعي الزوايا */
+function sqToQuad(P) {
+  const [x0, y0] = P[0], [x1, y1] = P[1], [x2, y2] = P[2], [x3, y3] = P[3];
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let g = 0, h = 0;
+  if (Math.abs(sx) > 1e-12 || Math.abs(sy) > 1e-12) {
+    const den = dx1 * dy2 - dx2 * dy1;
+    if (Math.abs(den) > 1e-12) { g = (sx * dy2 - dx2 * sy) / den; h = (dx1 * sy - sx * dy1) / den; }
+  }
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  return (u, v) => { const w = g * u + h * v + 1 || 1e-9; return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w]; };
+}
+function meshFromQuad(dst, n) {
+  const f = sqToQuad(dst), pts = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push(f(i / (n - 1), j / (n - 1)));
+  return pts;
+}
+function meshValid(w) { return !!(w && w.on && Number.isInteger(w.n) && w.n >= 2 && Array.isArray(w.pts) && w.pts.length === w.n * w.n); }
+function meshPt(w, i, j) {
+  const n = w.n;
+  if (i < 0) { const a = meshPt(w, 0, j), b = meshPt(w, 1, j); return [2 * a[0] - b[0], 2 * a[1] - b[1]]; }
+  if (i > n - 1) { const a = meshPt(w, n - 1, j), b = meshPt(w, n - 2, j); return [2 * a[0] - b[0], 2 * a[1] - b[1]]; }
+  if (j < 0) { const a = meshPt(w, i, 0), b = meshPt(w, i, 1); return [2 * a[0] - b[0], 2 * a[1] - b[1]]; }
+  if (j > n - 1) { const a = meshPt(w, i, n - 1), b = meshPt(w, i, n - 2); return [2 * a[0] - b[0], 2 * a[1] - b[1]]; }
+  return w.pts[j * n + i];
+}
+function crv(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
+}
+/* نقطة على السطح الناعم المار بكل النقاط (Catmull-Rom) */
+function meshEval(w, u, v) {
+  const n = w.n;
+  const gx = clamp(u, 0, 1) * (n - 1), gy = clamp(v, 0, 1) * (n - 1);
+  const i = Math.min(Math.floor(gx), n - 2), j = Math.min(Math.floor(gy), n - 2);
+  const tx = gx - i, ty = gy - j;
+  const row = (jj) => {
+    const a = meshPt(w, i - 1, jj), b = meshPt(w, i, jj), c = meshPt(w, i + 1, jj), d = meshPt(w, i + 2, jj);
+    return [crv(a[0], b[0], c[0], d[0], tx), crv(a[1], b[1], c[1], d[1], tx)];
+  };
+  const r0 = row(j - 1), r1 = row(j), r2 = row(j + 1), r3 = row(j + 2);
+  return [crv(r0[0], r1[0], r2[0], r3[0], ty), crv(r0[1], r1[1], r2[1], r3[1], ty)];
+}
+function meshVerts(w) {
+  const seg = Math.min(64, (w.n - 1) * MESH_SUB);
+  const P = [];
+  for (let b = 0; b <= seg; b++) for (let a = 0; a <= seg; a++) P.push(meshEval(w, a / seg, b / seg));
+  const out = new Float32Array(seg * seg * 6 * 6);
+  let k = 0;
+  const put = (a, b) => { const p = P[b * (seg + 1) + a]; out[k++] = p[0]; out[k++] = p[1]; out[k++] = a / seg; out[k++] = b / seg; out[k++] = 1; out[k++] = 0; };
+  for (let b = 0; b < seg; b++) for (let a = 0; a < seg; a++) {
+    put(a, b); put(a + 1, b); put(a + 1, b + 1);
+    put(a, b); put(a + 1, b + 1); put(a, b + 1);
+  }
+  return out;
+}
+/* هندسة الجزء: رباعي منظوري، أو شبكة نقاط إن كان التشويه الشبكي مفعّلًا */
+function sliceGeom(s) {
+  const mesh = !s.mask && meshValid(s.warp);
+  const key = mesh ? 'm' + s.warp.n + ':' + s.warp.pts.map((p) => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';') : 'q' + s.dst.map((p) => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';');
+  const c = GEO_CACHE.get(s);
+  if (c && c.key === key) return c;
+  const arr = mesh ? meshVerts(s.warp) : quadVerts(s.dst);
+  const g = { key, arr, count: arr.length / 6, ver: (c ? c.ver : 0) + 1 };
+  GEO_CACHE.set(s, g);
+  return g;
+}
+/* إعادة أخذ عينات الشبكة بحجم جديد مع الحفاظ على الشكل */
+function meshResample(w, n) {
+  const pts = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push(meshEval(w, i / (n - 1), j / (n - 1)));
+  return pts;
+}
+
+/* ===================== v6: الرسم من السياق الواحد ===================== */
+function drawSlice(s, tex, W, H, allTest) {
+  const u = progOut.u;
+  if (s.mask) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(u.uTex, 0);
+  gl.uniform2f(u.uRes, W, H);
+  gl.uniform1f(u.uMask, s.mask ? 1 : 0);
+  gl.uniform1f(u.uFeather, s.feather || 0);
+  gl.uniform4f(u.uSrc, s.src.x, s.src.y, s.src.w, s.src.h);
+  gl.uniform4f(u.uSoft, s.soft.l, s.soft.r, s.soft.t, s.soft.b);
+  gl.uniform1f(u.uGamma, s.gamma);
+  gl.uniform1f(u.uTest, (s.test || allTest) ? 1 : 0);
+  gl.uniform2f(u.uFlip, s.flipH ? 1 : 0, s.flipV ? 1 : 0);
+  const g = sliceGeom(s);
+  let e = GEO.get(s.id);
+  if (!e || e.g !== g) {
+    if (!e) { e = { buf: gl.createBuffer(), g: null }; GEO.set(s.id, e); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, e.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, g.arr, gl.STATIC_DRAW);
+    e.g = g;
+  } else gl.bindBuffer(gl.ARRAY_BUFFER, e.buf);
+  gl.enableVertexAttribArray(0);
+  gl.enableVertexAttribArray(progOut.aUv);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribPointer(progOut.aUv, 4, gl.FLOAT, false, 24, 8);
+  gl.drawArrays(gl.TRIANGLES, 0, g.count);
+}
+function drawOutQuad(tex, s, W, H, allTest) {
+  gl.useProgram(progOut.p);
+  drawSlice(s, tex, W, H, allTest);
+}
+function drawOutputContent(o, W, H) {
+  if (o.view === 'black') return;
+  const allTest = o.view === 'test';
+  gl.useProgram(progOut.p);
+  const ordered = o.slices.filter((x) => !x.mask).concat(o.slices.filter((x) => x.mask));
+  for (const s of ordered) if (s.on) drawSlice(s, feedTex(s.input), W, H, allTest);
+}
+/* الطبقات التي اختارتها شاشات تعمل مصدرًا لها */
+function outputsFeedIds() {
+  const ids = new Set();
+  if (ENGINE !== 'fast') return ids;
+  for (const o of OUT.list) {
+    if (!o.rt || !o.rt.win || o.rt.win.closed) continue;
+    for (const s of o.slices) if (s.on && !s.mask && s.input && s.input !== 'comp') ids.add(s.input);
+  }
+  return ids;
+}
+function liveOuts() { return OUT.list.filter((o) => o.rt && o.rt.win && !o.rt.win.closed && o.rt.br); }
+/* كل إطار: المعاينة ثم الشاشات، كل واحدة بحجمها، ثم نقلها إلى نافذتها دون نسخ */
+function outputsPresent() {
+  if (!prevCtx) prevCtx = prevCanvas.getContext('bitmaprenderer');
+  const live = liveOuts();
+  const targets = [];
+  let pv = state.prevPx;
+  if (live.length) {
+    // المعاينة بحجم أول شاشة (ممددة) حتى لا يتغير حجم لوحة الرسم في كل إطار
+    const cnt = new Map();
+    for (const o of live) { const k = o.rt.pw + 'x' + o.rt.ph; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    let best = null, bn = 0;
+    for (const [k, n] of cnt) if (n > bn) { best = k; bn = n; }
+    const m = /^(\d+)x(\d+)$/.exec(best);
+    if (m) pv = { w: Number(m[1]), h: Number(m[2]) };
+  }
+  targets.push({ w: pv.w, h: pv.h, ctx: prevCtx, o: null });
+  for (const o of live) targets.push({ w: o.rt.pw, h: o.rt.ph, ctx: o.rt.br, o });
+  targets.sort((a, b) => (a.w * 100000 + a.h) - (b.w * 100000 + b.h));
+  for (const tg of targets) {
+    if (!tg.ctx) continue;
+    if (glCanvas.width !== tg.w || glCanvas.height !== tg.h) { glCanvas.width = tg.w; glCanvas.height = tg.h; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, tg.w, tg.h);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (tg.o) drawOutputContent(tg.o, tg.w, tg.h);
+    else drawOutQuad(compTex, FULL_SLICE, tg.w, tg.h, false);
+    try { tg.ctx.transferFromImageBitmap(glCanvas.transferToImageBitmap()); } catch (e) { /* النافذة أُغلقت */ }
+    if (tg.o) tg.o.rt.frames = (tg.o.rt.frames || 0) + 1;
+  }
+  bindQuad();
+  if (!$('#aoModal').hidden) aoDraw();
+}
+
 function setupOutGL(rt) {
   const g = rt.canvas.getContext('webgl', { alpha: false, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }) ||
     rt.canvas.getContext('experimental-webgl', { alpha: false });
@@ -235,24 +420,27 @@ async function openOutputWin(o) {
   o.lost = false;
   const frameName = 'vjout_' + o.id;
   let disp = findDisplay(o);
-  if (o.displayId !== '' && !disp) toast(t('displayMissing', { name: o.name }), true);
+  if (o.displayId !== '' && !disp) toast(t('displayMissing', { name: dispName(o.name) }), true);
   let info = { full: false };
   try { info = await window.vjAPI.prepareOutput(frameName, disp ? disp.id : 0); } catch (e) { /* نافذة عادية */ }
   const w = window.open('about:blank', frameName);
   if (!w) { toast(t('popupBlocked'), true); return false; }
   const doc = w.document;
   doc.open();
-  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + o.name.replace(/[<>&"]/g, '') + '</title>' +
+  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + dispName(o.name).replace(/[<>&"]/g, '') + '</title>' +
     '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}' + (info.full ? 'body{cursor:none}' : '') +
     'canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas></canvas></body></html>');
   doc.close();
   const canvas = doc.querySelector('canvas');
-  const rt = { win: w, canvas, full: !!info.full, frameName, gl: null, ctx2d: null };
+  const rt = { win: w, canvas, full: !!info.full, frameName, gl: null, ctx2d: null, br: null, pw: 0, ph: 0 };
   o.rt = rt;
+  // المحرك السريع: النافذة تستقبل الصورة جاهزة بحجمها (بلا سياق رسم خاص بها)
+  if (ENGINE === 'fast') { try { rt.br = canvas.getContext('bitmaprenderer'); } catch (e) { rt.br = null; } }
   const fit = () => {
     const dpr = w.devicePixelRatio || 1;
-    canvas.width = Math.max(2, Math.round((w.innerWidth || 800) * dpr));
-    canvas.height = Math.max(2, Math.round((w.innerHeight || 450) * dpr));
+    rt.pw = Math.max(2, Math.min(16384, Math.round((w.innerWidth || 800) * dpr)));
+    rt.ph = Math.max(2, Math.min(16384, Math.round((w.innerHeight || 450) * dpr)));
+    if (!rt.br) { canvas.width = rt.pw; canvas.height = rt.ph; }
   };
   fit();
   w.addEventListener('resize', fit);
@@ -261,7 +449,7 @@ async function openOutputWin(o) {
     if (rt.full) return;
     if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {}); else doc.documentElement.requestFullscreen().catch(() => {});
   });
-  if (!setupOutGL(rt)) rt.ctx2d = canvas.getContext('2d', { alpha: false });
+  if (!rt.br && !setupOutGL(rt)) rt.ctx2d = canvas.getContext('2d', { alpha: false });
   return true;
 }
 function closeOutputWin(o) {
@@ -273,7 +461,7 @@ function closeOutputWin(o) {
 
 function renderOutput(o) {
   const rt = o.rt;
-  if (!rt || rt.win.closed) return;
+  if (!rt || rt.win.closed || rt.br) return;
   const W = rt.canvas.width, H = rt.canvas.height;
   if (rt.gl) {
     const g = rt.gl;
@@ -304,13 +492,14 @@ function renderOutput(o) {
       if (s.mask) { g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); } else g.disable(g.BLEND);
       g.uniform1f(u.uMask, s.mask ? 1 : 0);
       g.uniform1f(u.uFeather, s.feather || 0);
-      g.bufferData(g.ARRAY_BUFFER, quadVerts(s.dst), g.DYNAMIC_DRAW);
+      const geo = sliceGeom(s);
+      g.bufferData(g.ARRAY_BUFFER, geo.arr, g.DYNAMIC_DRAW);
       g.uniform4f(u.uSrc, s.src.x, s.src.y, s.src.w, s.src.h);
       g.uniform4f(u.uSoft, s.soft.l, s.soft.r, s.soft.t, s.soft.b);
       g.uniform1f(u.uGamma, s.gamma);
       g.uniform1f(u.uTest, (s.test || allTest) ? 1 : 0);
       g.uniform2f(u.uFlip, s.flipH ? 1 : 0, s.flipV ? 1 : 0);
-      g.drawArrays(g.TRIANGLES, 0, 6);
+      g.drawArrays(g.TRIANGLES, 0, geo.count);
     }
   } else if (rt.ctx2d) {
     const x = rt.ctx2d, cw = glCanvas.width, ch = glCanvas.height;
@@ -349,7 +538,7 @@ function outputsInfo() {
   return OUT.list.map((o) => {
     const d = findDisplay(o), sz = outPixelSize(o);
     const live = !!(o.rt && o.rt.win && !o.rt.win.closed);
-    return { id: o.id, name: o.name, w: sz.w, h: sz.h, live, full: live ? !!o.rt.full : false,
+    return { id: o.id, name: dispName(o.name), w: sz.w, h: sz.h, live, full: live ? !!o.rt.full : false,
       display: d ? d.label || ('#' + d.index) : '', missing: o.displayId !== '' && o.displayId != null && !d,
       view: o.view || 'normal', slices: o.slices.filter((x) => !x.mask).length, masks: o.slices.filter((x) => x.mask).length };
   });
@@ -359,17 +548,18 @@ async function outputStartOne(o) {
   OUT.live = true;
   window.focus();
   paintLive(); schedule();
-  toast(t('outStartedOne', { name: o.name }));
+  toast(t('outStartedOne', { name: dispName(o.name) }));
   return true;
 }
 function outputStopOne(o) {
   closeOutputWin(o);
   if (!outputsAnyLive()) OUT.live = false;
   paintLive(); schedule();
-  toast(t('outStoppedOne', { name: o.name }));
+  toast(t('outStoppedOne', { name: dispName(o.name) }));
 }
 function outputSetView(o, v) { o.view = v === 'test' || v === 'black' ? v : 'normal'; paintLive(); }
 
+/* المحرك المتوافق فقط: كل نافذة ترسم بنفسها من الصورة الكاملة */
 function outputsRender() {
   for (const o of OUT.list) if (o.rt) renderOutput(o);
   if (!$('#aoModal').hidden) aoDraw();
@@ -411,8 +601,9 @@ function paintLive() {
   const n = OUT.list.filter((o) => o.rt && !o.rt.win.closed).length;
   const odd = OUT.list.filter((o) => o.view === 'test' || o.view === 'black');
   $('#outBadge').textContent = (n ? t('nScreensLive', { n }) : t('noOutputsLive')) +
-    odd.map((o) => ' · ' + o.name + ': ' + t(o.view === 'test' ? 'viewTest' : 'viewBlack')).join('');
+    odd.map((o) => ' · ' + dispName(o.name) + ': ' + t(o.view === 'test' ? 'viewTest' : 'viewBlack')).join('');
   $('#outBadge').classList.toggle('on', n > 0);
+  if (typeof paintScreens === 'function') paintScreens();
 }
 async function refreshDisplays(notify) {
   try { OUT.displays = await window.vjAPI.getDisplays(); } catch (e) { OUT.displays = []; }
@@ -478,7 +669,7 @@ function aoBuild() {
   OUT.list.forEach((x, i) => {
     const row = document.createElement('div');
     row.className = 'ao-item' + (i === OUT.sel ? ' on' : '') + (x.rt ? ' live' : '');
-    const name = document.createElement('input'); name.className = 'ao-name'; name.value = x.name; name.maxLength = 40;
+    const name = document.createElement('input'); name.className = 'ao-name'; name.value = dispName(x.name); name.maxLength = 40;
     name.addEventListener('change', () => { x.name = name.value.trim() || t('screenN', { n: i + 1 }); saveSoon(); });
     const sel = document.createElement('select'); sel.className = 'ao-disp'; sel.title = t('pickDisplay');
     displayOptions(sel, x);
@@ -507,7 +698,7 @@ function aoBuild() {
     const row = document.createElement('div');
     row.className = 'ao-item' + (i === OUT.selSlice ? ' on' : '') + (s.on ? '' : ' off') + (s.mask ? ' mask' : '');
     const dot = document.createElement('span'); dot.className = 'ao-dot';
-    const nm = document.createElement('span'); nm.className = 'ao-sname'; nm.textContent = s.name;
+    const nm = document.createElement('span'); nm.className = 'ao-sname'; nm.textContent = dispName(s.name);
     const del = document.createElement('button'); del.className = 'lh-btn'; del.title = t('removeSlice'); del.innerHTML = '<i class="x"></i>';
     del.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -520,7 +711,7 @@ function aoBuild() {
   });
   for (const b of $$('#aoModeSeg button')) b.classList.toggle('on', b.dataset.v === OUT.mode);
   const ss = selSlice();
-  $('#aoHint').textContent = ss && ss.mask ? t('hintMask') : (OUT.mode === 'input' ? t('hintInput') : t('hintOutput'));
+  $('#aoHint').textContent = ss && ss.mask ? t('hintMask') : (OUT.mode === 'input' ? t('hintInput') : (ss && meshValid(ss.warp) ? t('hintMesh') : t('hintOutput')));
   aoProps();
   aoSize();
   aoDraw();
@@ -576,10 +767,58 @@ function aoProps() {
   sl(t('edgeT'), () => s.soft.t, (v) => { s.soft.t = v; }, 0, 0.5, 0.005, pct);
   sl(t('edgeB'), () => s.soft.b, (v) => { s.soft.b = v; }, 0, 0.5, 0.005, pct);
   sl(t('gamma'), () => s.gamma, (v) => { s.gamma = v; }, 1, 3, 0.05, (v) => v.toFixed(2));
+  // v6: مصدر هذا الجزء: الصورة الكاملة أو طبقة واحدة
+  h3('sliceInput');
+  const isel = document.createElement('select'); isel.className = 'sel wide'; isel.id = 'aoInputSel';
+  fillInputOptions(isel, s.input || 'comp');
+  isel.addEventListener('change', () => { s.input = isel.value; aoChanged(); paintScreens(); });
+  box.appendChild(isel);
+  if (ENGINE !== 'fast') { const n = document.createElement('p'); n.className = 'note'; n.textContent = t('feedLegacy'); box.appendChild(n); }
+  // v6: التشويه الشبكي
+  h3('meshWarp');
+  const rowM = document.createElement('div'); rowM.className = 'row2';
+  const mOn = document.createElement('button'); mOn.className = 'tg' + (meshValid(s.warp) ? ' on' : ''); mOn.textContent = t('meshOn'); mOn.id = 'aoMeshOn';
+  mOn.addEventListener('click', () => {
+    if (meshValid(s.warp)) s.warp.on = false;
+    else if (s.warp && Array.isArray(s.warp.pts) && s.warp.pts.length === s.warp.n * s.warp.n) s.warp.on = true;
+    else s.warp = { on: true, n: 4, pts: meshFromQuad(s.dst, 4) };
+    OUT.mode = 'output';
+    aoChanged();
+  });
+  const nSel = document.createElement('select'); nSel.className = 'sel'; nSel.id = 'aoMeshN'; nSel.title = t('meshGrid');
+  for (let n = 3; n <= 9; n++) { const op = document.createElement('option'); op.value = n; op.textContent = n + '×' + n; nSel.appendChild(op); }
+  nSel.value = String(s.warp && s.warp.n ? s.warp.n : 4);
+  nSel.disabled = !meshValid(s.warp);
+  nSel.addEventListener('change', () => { if (!meshValid(s.warp)) return; const n = Number(nSel.value); s.warp = { on: true, n, pts: meshResample(s.warp, n) }; aoChanged(); });
+  const mRe = document.createElement('button'); mRe.className = 'tg'; mRe.textContent = t('resetMesh'); mRe.id = 'aoMeshReset';
+  mRe.disabled = !meshValid(s.warp);
+  mRe.addEventListener('click', () => { if (!meshValid(s.warp)) return; s.warp.pts = meshFromQuad(s.dst, s.warp.n); aoChanged(); });
+  rowM.append(mOn, nSel, mRe);
+  box.appendChild(rowM);
+  if (meshValid(s.warp)) { const n2 = document.createElement('p'); n2.className = 'note'; n2.textContent = t('meshNote'); box.appendChild(n2); }
+}
+function layerLabel(L) { return t('layerN', { n: layerIndex(L) + 1 }); }
+function fillInputOptions(sel, val) {
+  sel.innerHTML = '';
+  const add = (v, txt) => { const op = document.createElement('option'); op.value = v; op.textContent = txt; sel.appendChild(op); };
+  add('comp', t('srcComp'));
+  for (let i = state.layers.length - 1; i >= 0; i--) add(state.layers[i].id, layerLabel(state.layers[i]));
+  if (val === 'mixed') add('mixed', t('srcMixed'));
+  sel.value = $$('option', sel).some((o) => o.value === val) ? val : 'comp';
+}
+/* حدود الجزء على الشاشة: الزوايا الأربع أو حافة الشبكة */
+function sliceOutline(s) {
+  if (s.mask || !meshValid(s.warp)) return s.dst;
+  const w = s.warp, k = (w.n - 1) * 6, pts = [];
+  for (let i = 0; i < k; i++) pts.push(meshEval(w, i / k, 0));
+  for (let i = 0; i < k; i++) pts.push(meshEval(w, 1, i / k));
+  for (let i = k; i > 0; i--) pts.push(meshEval(w, i / k, 1));
+  for (let i = k; i > 0; i--) pts.push(meshEval(w, 0, i / k));
+  return pts;
 }
 
 function aoMaskProps(box, s, h3) {
-  const nm = document.createElement('input'); nm.className = 'ao-name wide'; nm.value = s.name; nm.maxLength = 40;
+  const nm = document.createElement('input'); nm.className = 'ao-name wide'; nm.value = dispName(s.name); nm.maxLength = 40;
   nm.addEventListener('change', () => { s.name = nm.value.trim() || s.name; aoBuild(); saveSoon(); });
   box.appendChild(nm);
   const row = document.createElement('div'); row.className = 'row2';
@@ -626,12 +865,12 @@ function aoDraw() {
   x.fillRect(aoView.x, aoView.y, aoView.w, aoView.h);
   if (OUT.mode === 'input') {
     x.globalAlpha = 0.9;
-    x.drawImage(glCanvas, aoView.x, aoView.y, aoView.w, aoView.h);
+    try { x.drawImage(compImage(), aoView.x, aoView.y, aoView.w, aoView.h); } catch (e) { /* لا صورة بعد */ }
     x.globalAlpha = 1;
     o.slices.forEach((s, i) => {
       if (s.mask) return;
       const pts = srcCorners(s).map(toView);
-      aoPoly(pts, i === OUT.selSlice ? '#3ee0ff' : 'rgba(255,255,255,0.45)', i === OUT.selSlice, s.name, dpr);
+      aoPoly(pts, i === OUT.selSlice ? '#3ee0ff' : 'rgba(255,255,255,0.45)', i === OUT.selSlice, dispName(s.name), dpr);
     });
   } else {
     // معاينة تقريبية لما يظهر على الشاشة
@@ -640,7 +879,8 @@ function aoDraw() {
       const xs = s.dst.map((p) => p[0]), ys = s.dst.map((p) => p[1]);
       const a = toView([Math.min(...xs), Math.min(...ys)]), b = toView([Math.max(...xs), Math.max(...ys)]);
       x.globalAlpha = 0.55;
-      try { x.drawImage(glCanvas, s.src.x * glCanvas.width, s.src.y * glCanvas.height, s.src.w * glCanvas.width, s.src.h * glCanvas.height, a[0], a[1], b[0] - a[0], b[1] - a[1]); } catch (e) { /* لا شيء */ }
+      const ci = compImage();
+      try { x.drawImage(ci, s.src.x * ci.width, s.src.y * ci.height, s.src.w * ci.width, s.src.h * ci.height, a[0], a[1], b[0] - a[0], b[1] - a[1]); } catch (e) { /* لا شيء */ }
       x.globalAlpha = 1;
     });
     o.slices.forEach((s) => {
@@ -649,11 +889,37 @@ function aoDraw() {
       x.beginPath(); pts.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath();
       x.fillStyle = '#000'; x.fill();
     });
-    o.slices.forEach((s, i) => aoPoly(s.dst.map(toView), i === OUT.selSlice ? (s.mask ? '#ffb020' : '#ff5fa2') : (s.mask ? 'rgba(255,176,32,0.6)' : 'rgba(255,255,255,0.45)'), i === OUT.selSlice, s.name, dpr));
+    o.slices.forEach((s, i) => {
+      const mesh = !s.mask && meshValid(s.warp);
+      const col = i === OUT.selSlice ? (s.mask ? '#ffb020' : '#ff5fa2') : (s.mask ? 'rgba(255,176,32,0.6)' : 'rgba(255,255,255,0.45)');
+      aoPoly(sliceOutline(s).map(toView), col, i === OUT.selSlice && !mesh, dispName(s.name), dpr);
+      if (mesh && i === OUT.selSlice) aoMesh(s.warp, dpr);
+    });
   }
   x.strokeStyle = 'rgba(255,255,255,0.25)';
   x.lineWidth = dpr;
   x.strokeRect(aoView.x, aoView.y, aoView.w, aoView.h);
+}
+/* شبكة النقاط: الخطوط المنحنية ثم النقاط */
+function aoMesh(w, dpr) {
+  const x = aoCtx, n = w.n, k = (n - 1) * 6;
+  x.lineWidth = dpr; x.strokeStyle = 'rgba(255,95,162,0.55)';
+  for (let j = 0; j < n; j++) {
+    x.beginPath();
+    for (let i = 0; i <= k; i++) { const p = toView(meshEval(w, i / k, j / (n - 1))); if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); }
+    x.stroke();
+  }
+  for (let i = 0; i < n; i++) {
+    x.beginPath();
+    for (let j = 0; j <= k; j++) { const p = toView(meshEval(w, i / (n - 1), j / k)); if (j) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); }
+    x.stroke();
+  }
+  w.pts.forEach((q, idx) => {
+    const p = toView(q);
+    x.beginPath(); x.arc(p[0], p[1], 6 * dpr, 0, Math.PI * 2);
+    x.fillStyle = aoDrag && aoDrag.meshPt === idx ? '#ff5fa2' : '#0a0c11'; x.fill();
+    x.lineWidth = 2 * dpr; x.strokeStyle = '#ff5fa2'; x.stroke();
+  });
 }
 function aoPoly(pts, color, active, label, dpr) {
   const x = aoCtx;
@@ -694,8 +960,14 @@ function bindAoCanvas() {
     for (const si of order) {
       const s = o.slices[si];
       if (OUT.mode === 'input' && s.mask) continue;
-      const pts = (OUT.mode === 'input' ? srcCorners(s) : s.dst).map(toView);
-      if (si === OUT.selSlice) {
+      const pts = (OUT.mode === 'input' ? srcCorners(s) : sliceOutline(s)).map(toView);
+      const mesh = OUT.mode === 'output' && !s.mask && meshValid(s.warp);
+      if (si === OUT.selSlice && mesh) {
+        let best = -1, bd = hit;
+        s.warp.pts.forEach((q, k) => { const v = toView(q); const d = Math.hypot(v[0] - p[0], v[1] - p[1]); if (d < bd) { bd = d; best = k; } });
+        if (best >= 0) { aoDrag = { si, corner: -1, meshPt: best, start: fromView(p[0], p[1]), orig: JSON.parse(JSON.stringify(s)) }; aoCanvas.setPointerCapture(e.pointerId); aoDraw(); return; }
+      }
+      if (si === OUT.selSlice && !mesh) {
         const ci = pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < hit);
         if (ci >= 0) { aoDrag = { si, corner: ci, start: fromView(p[0], p[1]), orig: JSON.parse(JSON.stringify(s)) }; aoCanvas.setPointerCapture(e.pointerId); return; }
       }
@@ -725,8 +997,12 @@ function bindAoCanvas() {
         if (c === 0 || c === 1) y1 = snap(clamp(y1 + dy, 0, y2 - 0.01)); else y2 = snap(clamp(y2 + dy, y1 + 0.01, 1));
         s.src = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
       }
+    } else if (aoDrag.meshPt >= 0 && meshValid(s.warp)) {
+      const q = aoDrag.orig.warp.pts[aoDrag.meshPt];
+      s.warp.pts[aoDrag.meshPt] = [snap(clamp(q[0] + dx, -1, 2)), snap(clamp(q[1] + dy, -1, 2))];
     } else if (aoDrag.corner < 0) {
       s.dst = aoDrag.orig.dst.map((q) => [q[0] + dx, q[1] + dy]);
+      if (meshValid(s.warp) && aoDrag.orig.warp) s.warp.pts = aoDrag.orig.warp.pts.map((q) => [q[0] + dx, q[1] + dy]);
     } else {
       const q = aoDrag.orig.dst[aoDrag.corner];
       s.dst[aoDrag.corner] = [snap(clamp(q[0] + dx, -1, 2)), snap(clamp(q[1] + dy, -1, 2))];
